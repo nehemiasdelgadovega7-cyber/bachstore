@@ -7,9 +7,12 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
 body{background:#0f0f0f;color:white;padding:16px}
-.header{display:flex;align-items:center;gap:10px}
+.header{display:flex;align-items:center;justify-content:space-between}
+.logo-box{display:flex;align-items:center;gap:10px}
 .logo{width:50px;height:50px;background:linear-gradient(135deg,#ff5e3a,#ffb347);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#111}
 .header h1{font-size:24px} .header h1 span{color:#ff7a3c}
+.btn-add{background:#ff5e3a;color:white;border:none;padding:10px 14px;border-radius:20px;font-weight:bold;cursor:pointer}
+.btn-out{background:#333;color:white;border:none;padding:8px 12px;border-radius:20px;cursor:pointer}
 .search{margin:16px 0;background:#1e1e1e;padding:14px;border-radius:16px;color:#888}
 .banner{background:linear-gradient(135deg,#ff5e3a,#ff9a3c);padding:20px;border-radius:20px}
 .banner h2{font-size:26px;line-height:1.1}
@@ -25,27 +28,91 @@ h3{margin:18px 0 10px}
 .card h4{margin:10px 0 4px;font-size:15px}
 .card .price{color:#ffb347;font-weight:bold;font-size:18px}
 .card button{width:100%;margin-top:8px;background:#ff5e3a;border:none;color:white;padding:10px;border-radius:12px;font-weight:bold}
+.modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.85);align-items:center;justify-content:center;padding:20px;z-index:99}
+.form{background:#1e1e1e;padding:22px;border-radius:20px;width:100%;max-width:400px}
+.form input,.form select{width:100%;padding:12px;margin:6px 0;border-radius:12px;border:none;background:#2a2a2a;color:white}
+.form button{width:100%;padding:12px;border:none;border-radius:12px;font-weight:bold;margin-top:8px;cursor:pointer}
+.btn-save{background:#ff5e3a;color:white} .btn-close{background:#333;color:white}
+#loginScreen{position:fixed;top:0;left:0;right:0;bottom:0;background:#0f0f0f;display:flex;align-items:center;justify-content:center;padding:20px;z-index:100}
+.login-box{background:#1e1e1e;padding:28px;border-radius:24px;width:100%;max-width:380px;text-align:center}
+.login-box .biglogo{width:70px;height:70px;margin:0 auto 10px;background:linear-gradient(135deg,#ff5e3a,#ffb347);border-radius:20px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;color:#111}
+.login-box input{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:none;background:#2a2a2a;color:white}
+.login-box button{width:100%;padding:13px;border:none;border-radius:12px;background:#ff5e3a;color:white;font-weight:bold;margin-top:10px;cursor:pointer}
 </style>
 </head>
 <body>
-<div class="header"><div class="logo">B</div><h1>Bach<span>Store</span></h1></div>
+
+<div id="loginScreen">
+  <div class="login-box">
+    <div class="biglogo">B</div>
+    <h1>Bach<span style="color:#ff7a3c">Store</span></h1>
+    <p style="color:#aaa;margin:8px 0 14px">Ingresa a tu negocio</p>
+    <input id="loginEmail" placeholder="Correo: admin@bachstore.com">
+    <input id="loginPass" type="password" placeholder="Contraseña">
+    <button onclick="hacerLogin()">Entrar a mi Tienda →</button>
+    <p style="font-size:12px;color:#777;margin-top:12px">Prueba: admin@bachstore.com / BachStore2026*</p>
+  </div>
+</div>
+
+<div id="tienda" style="display:none">
+<div class="header"><div class="logo-box"><div class="logo">B</div><div><h1>Bach<span>Store</span></h1><small id="nombreNegocio" style="color:#aaa"></small></div></div><div><button class="btn-add" onclick="abrir()">+ Agregar Producto</button> <button class="btn-out" onclick="salir()">Salir</button></div></div>
 <div class="search">🔍 Buscar productos...</div>
 <div class="banner"><p>OFERTA DEL DÍA</p><h2>¡Hoy todo<br>con descuento!</h2><p>Envío rápido en tu zona</p><button>Ver Ofertas →</button></div>
 <h3>Categorías</h3>
 <div class="cats" id="cats"><div class="cat active">Todos</div></div>
 <h3>Productos</h3>
 <div class="grid" id="grid"></div>
+</div>
+
+<div id="modal" class="modal"><div class="form">
+<h2>Nuevo Producto ✨</h2>
+<input id="nombre" placeholder="Nombre: Ej. Coca Cola 500ml">
+<select id="categoria"></select>
+<input id="compra" type="number" placeholder="Precio compra: 2.50">
+<input id="venta" type="number" placeholder="Precio venta: 4.00">
+<input id="stock" type="number" placeholder="Stock: 100">
+<button class="btn-save" onclick="guardar()">Guardar Producto ✅</button>
+<button class="btn-close" onclick="cerrar()">Cancelar</button>
+</div></div>
+
 <script>
-async function cargar(){
-  try{
-    let r=await fetch('/api/categorias'); let cats=await r.json();
-    document.getElementById('cats').innerHTML='<div class=\"cat active\">Todos</div>'+cats.map(c=>`<div class=\"cat\">${c.nombre}</div>`).join('');
-    let r2=await fetch('/api/productos'); let prods=await r2.json();
-    if(prods.length===0) document.getElementById('grid').innerHTML='<p style=\"grid-column:1/3;text-align:center;color:#888\">Aún no hay productos.<br>Crea uno en Workbench ✨</p>';
-    else document.getElementById('grid').innerHTML=prods.map(p=>`<div class=\"card\"><div class=\"img\">🛍️</div><h4>${p.nombre}</h4><div class=\"price\">S/ ${p.precio_venta}</div><button>Agregar +</button></div>`).join('');
-  }catch(e){ document.getElementById('grid').innerHTML='<p>Conectando con tu API...</p>' }
+let negocio = JSON.parse(localStorage.getItem('bachstore_negocio') || 'null');
+let catsGlobal=[];
+function mostrarTienda(){
+  if(negocio){
+    document.getElementById('loginScreen').style.display='none';
+    document.getElementById('tienda').style.display='block';
+    document.getElementById('nombreNegocio').innerText = negocio.nombre_negocio + ' - ' + negocio.dueno;
+    cargar();
+  }
 }
-cargar();
+async function hacerLogin(){
+  let email=document.getElementById('loginEmail').value;
+  let password=document.getElementById('loginPass').value;
+  let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
+  let d=await r.json();
+  if(!d.ok) return alert(d.error || 'Error al entrar');
+  negocio=d.negocio; localStorage.setItem('bachstore_negocio', JSON.stringify(negocio));
+  mostrarTienda();
+}
+function salir(){ localStorage.removeItem('bachstore_negocio'); location.reload(); }
+async function cargar(){
+  let r=await fetch('/api/categorias'); catsGlobal=await r.json();
+  document.getElementById('cats').innerHTML='<div class="cat active">Todos</div>'+catsGlobal.map(c=>`<div class="cat">${c.nombre}</div>`).join('');
+  document.getElementById('categoria').innerHTML=catsGlobal.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+  let r2=await fetch('/api/productos?negocio_id='+negocio.id); let prods=await r2.json();
+  if(prods.length===0) document.getElementById('grid').innerHTML='<p style="grid-column:1/3;text-align:center;color:#888">Aún no hay productos.<br>Dale a + Agregar Producto ✨</p>';
+  else document.getElementById('grid').innerHTML=prods.map(p=>`<div class="card"><div class="img">🛍️</div><h4>${p.nombre}</h4><div style="font-size:12px;color:#aaa">${p.categoria||''} - Stock: ${p.stock}</div><div class="price">S/ ${p.precio_venta}</div><button>Agregar +</button></div>`).join('');
+}
+function abrir(){document.getElementById('modal').style.display='flex'}
+function cerrar(){document.getElementById('modal').style.display='none'}
+async function guardar(){
+  let body={nombre:document.getElementById('nombre').value,categoria_id:document.getElementById('categoria').value,precio_compra:document.getElementById('compra').value,precio_venta:document.getElementById('venta').value,stock:document.getElementById('stock').value,stock_minimo:5,negocio_id:negocio.id};
+  if(!body.nombre||!body.precio_venta) return alert('Falta nombre y precio');
+  await fetch('/api/productos',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  alert('Producto creado ✅'); cerrar(); cargar();
+}
+mostrarTienda();
 </script>
 </body>
 </html>
