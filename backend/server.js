@@ -26,25 +26,27 @@ app.get('/', (req, res) => {
 
 app.get('/api/dashboard', async (req, res) => {
   try {
-    const [ventasHoy] = await pool.query(`SELECT IFNULL(SUM(total),0) as total FROM ventas WHERE DATE(fecha)=CURDATE()`);
-    const [productos] = await pool.query(`SELECT COUNT(*) as total FROM productos WHERE activo=1`);
-    const [stockBajo] = await pool.query(`SELECT * FROM productos WHERE stock <= stock_minimo AND activo=1`);
-    const [top] = await pool.query(`SELECT p.nombre, SUM(dv.cantidad) as vendidos FROM detalle_ventas dv JOIN productos p ON dv.producto_id=p.id GROUP BY p.id ORDER BY vendidos DESC LIMIT 5`);
+    const negocio_id = req.query.negocio_id || 1;
+    const [ventasHoy] = await pool.query(`SELECT IFNULL(SUM(total),0) as total FROM ventas WHERE DATE(fecha)=CURDATE() AND negocio_id=?`, [negocio_id]);
+    const [productos] = await pool.query(`SELECT COUNT(*) as total FROM productos WHERE activo=1 AND negocio_id=?`, [negocio_id]);
+    const [stockBajo] = await pool.query(`SELECT * FROM productos WHERE stock <= stock_minimo AND activo=1 AND negocio_id=?`, [negocio_id]);
+    const [top] = await pool.query(`SELECT p.nombre, SUM(dv.cantidad) as vendidos FROM detalle_ventas dv JOIN productos p ON dv.producto_id=p.id WHERE p.negocio_id=? GROUP BY p.id ORDER BY vendidos DESC LIMIT 5`, [negocio_id]);
     res.json({ ventasHoy: ventasHoy[0].total, totalProductos: productos[0].total, stockBajo, topVendidos: top });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/productos', async (req, res) => {
   try {
-    const [rows] = await pool.query(`SELECT p.*, c.nombre as categoria, ROUND(((p.precio_venta - p.precio_compra)/p.precio_compra*100),2) as margen FROM productos p LEFT JOIN categorias c ON p.categoria_id=c.id WHERE p.activo=1 ORDER BY p.nombre`);
+    const negocio_id = req.query.negocio_id || 1;
+    const [rows] = await pool.query(`SELECT p.*, c.nombre as categoria, ROUND(((p.precio_venta - p.precio_compra)/p.precio_compra*100),2) as margen FROM productos p LEFT JOIN categorias c ON p.categoria_id=c.id WHERE p.activo=1 AND p.negocio_id=? ORDER BY p.nombre`, [negocio_id]);
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/productos', async (req, res) => {
-  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo } = req.body;
+  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id } = req.body;
   try {
-    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo) VALUES (?,?,?,?,?,?,?,?,?,1)`, [codigo_barras, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo]);
+    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id) VALUES (?,?,?,?,?,?,?,?,?,1,?)`, [codigo_barras, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1]);
     res.json({ id: r.insertId, mensaje: 'Producto creado' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -79,7 +81,7 @@ app.get('/api/categorias', async (req,res)=>{
 });
 
 app.post('/api/ventas', async (req, res) => {
-  const { cliente_id, usuario_id, items, descuento = 0, metodo_pago, monto_recibido } = req.body;
+  const { cliente_id, usuario_id, items, descuento = 0, metodo_pago, monto_recibido, negocio_id } = req.body;
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
@@ -93,7 +95,7 @@ app.post('/api/ventas', async (req, res) => {
     const igv = subtotalSinIGV - subtotal;
     const total = subtotalSinIGV - descuento;
     const vuelto = monto_recibido ? monto_recibido - total : 0;
-    const [venta] = await conn.query(`INSERT INTO ventas (cliente_id, usuario_id, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto) VALUES (?,?,?,?,?,?,?,?,?)`, [cliente_id || null, usuario_id || 1, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto]);
+    const [venta] = await conn.query(`INSERT INTO ventas (cliente_id, usuario_id, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto, negocio_id) VALUES (?,?,?,?,?,?,?,?,?,?)`, [cliente_id || null, usuario_id || 1, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto, negocio_id || 1]);
     for (const it of items) {
       await conn.query(`INSERT INTO detalle_ventas (venta_id, producto_id, cantidad, precio_unitario, subtotal) VALUES (?,?,?,?,?)`, [venta.insertId, it.producto_id, it.cantidad, it.precio_unitario, it.cantidad * it.precio_unitario]);
       await conn.query(`UPDATE productos SET stock = stock - ? WHERE id=?`, [it.cantidad, it.producto_id]);
@@ -106,30 +108,42 @@ app.post('/api/ventas', async (req, res) => {
   } finally { conn.release(); }
 });
 
-const USUARIOS_DEMO = [
-  { email: 'admin@bachstore.com', password: 'BachStore2026*', nombre: 'Admin BachStore', rol: 'SUPER_ADMIN' },
-  { email: 'vendedor@bachstore.com', password: 'Vendedor123', nombre: 'Vendedor', rol: 'VENDEDOR' },
-  { email: 'almacen@bachstore.com', password: 'Almacen123', nombre: 'Almacenero', rol: 'ALMACENERO' }
-];
-
-const jwt=require('jsonwebtoken');
-const SECRET='BachStore2026Secreto';
-app.post('/api/login', (req, res) => {
+// ===== LOGIN REAL CON NEGOCIOS - PARA ALQUILAR =====
+app.post('/api/login', async (req, res) => {
   const { email, password } = req.body;
-  const user = USUARIOS_DEMO.find(u => u.email === email && u.password === password);
-  if(!user) return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
-  const token=jwt.sign({email:user.email,rol:user.rol,nombre:user.nombre},SECRET,{expiresIn:'8h'});
-  res.json({ ok: true, token, usuario: { nombre: user.nombre, email: user.email, rol: user.rol } });
+  try {
+    const [rows] = await pool.query("SELECT * FROM negocios WHERE email=? AND password=? AND activo=1", [email, password]);
+    if (rows.length === 0) return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
+    const n = rows[0];
+    res.json({ ok: true, negocio: { id: n.id, nombre_negocio: n.nombre_negocio, dueno: n.dueno, email: n.email } });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+// REGISTRAR NUEVO NEGOCIO - PARA ALQUILAR
+app.post('/api/negocios', async (req, res) => {
+  const { nombre_negocio, dueno, email, password, telefono } = req.body;
+  try {
+    const [r] = await pool.query("INSERT INTO negocios (nombre_negocio, dueno, email, password, telefono) VALUES (?,?,?,?,?)", [nombre_negocio, dueno, email, password, telefono || null]);
+    res.json({ id: r.insertId, mensaje: 'Negocio creado ✅' });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.get('/api/negocios', async (req, res) => {
+  try {
+    const [rows] = await pool.query("SELECT id, nombre_negocio, dueno, email, telefono, plan, activo, fecha_registro FROM negocios");
+    res.json(rows);
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/dashboard/stats', async (req, res) => {
   try {
-    const [ventasHoy] = await pool.query("SELECT COUNT(*) as total, COALESCE(SUM(total),0) as monto FROM ventas WHERE DATE(fecha) = CURDATE()");
-    const [ventasMes] = await pool.query("SELECT COUNT(*) as total, COALESCE(SUM(total),0) as monto FROM ventas WHERE MONTH(fecha)=MONTH(CURDATE())");
-    const [bajoStock] = await pool.query("SELECT * FROM productos WHERE stock <= stock_minimo AND activo=1");
-    const [top] = await pool.query("SELECT p.nombre, SUM(dv.cantidad) as vendidos FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id GROUP BY p.id ORDER BY vendidos DESC LIMIT 5");
-    const [ultimas] = await pool.query("SELECT * FROM ventas ORDER BY id DESC LIMIT 10");
-    const [porCategoria] = await pool.query("SELECT c.nombre, COUNT(p.id) as total FROM categorias c LEFT JOIN productos p ON p.categoria_id=c.id GROUP BY c.id");
+    const negocio_id = req.query.negocio_id || 1;
+    const [ventasHoy] = await pool.query("SELECT COUNT(*) as total, COALESCE(SUM(total),0) as monto FROM ventas WHERE DATE(fecha) = CURDATE() AND negocio_id=?", [negocio_id]);
+    const [ventasMes] = await pool.query("SELECT COUNT(*) as total, COALESCE(SUM(total),0) as monto FROM ventas WHERE MONTH(fecha)=MONTH(CURDATE()) AND negocio_id=?", [negocio_id]);
+    const [bajoStock] = await pool.query("SELECT * FROM productos WHERE stock <= stock_minimo AND activo=1 AND negocio_id=?", [negocio_id]);
+    const [top] = await pool.query("SELECT p.nombre, SUM(dv.cantidad) as vendidos FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id WHERE p.negocio_id=? GROUP BY p.id ORDER BY vendidos DESC LIMIT 5", [negocio_id]);
+    const [ultimas] = await pool.query("SELECT * FROM ventas WHERE negocio_id=? ORDER BY id DESC LIMIT 10", [negocio_id]);
+    const [porCategoria] = await pool.query("SELECT c.nombre, COUNT(p.id) as total FROM categorias c LEFT JOIN productos p ON p.categoria_id=c.id AND p.negocio_id=? GROUP BY c.id", [negocio_id]);
     res.json({ ventasHoy: ventasHoy[0], ventasMes: ventasMes[0], bajoStock, top, ultimas, porCategoria });
   } catch(e){ res.status(500).json({ error: e.message }); }
 });
