@@ -1,6 +1,7 @@
 const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
+const path = require('path');
 require('dotenv').config();
 
 const app = express();
@@ -17,7 +18,11 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: true
 });
 
-app.get('/', (req, res) => res.json({ mensaje: 'BachStore API funcionando ✅' }));
+// ===== MOSTRAR TIENDA BONITA =====
+app.use(express.static(path.join(__dirname, '../frontend')));
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, '../frontend/index.html'));
+});
 
 app.get('/api/dashboard', async (req, res) => {
   try {
@@ -101,7 +106,6 @@ app.post('/api/ventas', async (req, res) => {
   } finally { conn.release(); }
 });
 
-// ===== LOGIN + DASHBOARD STATS - SOLO 1 VEZ =====
 const USUARIOS_DEMO = [
   { email: 'admin@bachstore.com', password: 'BachStore2026*', nombre: 'Admin BachStore', rol: 'SUPER_ADMIN' },
   { email: 'vendedor@bachstore.com', password: 'Vendedor123', nombre: 'Vendedor', rol: 'VENDEDOR' },
@@ -132,5 +136,3 @@ app.get('/api/dashboard/stats', async (req, res) => {
 
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => console.log(`✅ BachStore API en http://localhost:${PORT}`));
-setInterval(()=>{}, 1000);
-console.log('Servidor esperando peticiones...');
