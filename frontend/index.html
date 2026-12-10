@@ -1,79 +1,51 @@
 <!DOCTYPE html>
 <html lang="es">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>BachStore - POS Profesional</title>
-<script src="https://cdn.tailwindcss.com"></script></head>
-<body class="bg-slate-100">
-<header class="bg-blue-600 text-white p-4 flex justify-between"><h1 class="text-2xl font-bold">🛒 BachStore - POS</h1><span class="bg-white text-blue-600 px-3 py-1 rounded-full font-bold" id="kpi">Cargando...</span></header>
-<main class="flex gap-4 p-4 flex-col md:flex-row">
-  <section class="flex-1">
-    <input id="buscador" placeholder="🔍 Buscar producto, ej: Inca Kola..." class="w-full p-3 rounded-xl border mb-4 text-lg">
-    <div id="grid" class="grid grid-cols-2 lg:grid-cols-3 gap-3"></div>
-  </section>
-  <aside class="w-full md:w-[380px] bg-white rounded-2xl p-4 shadow h-fit">
-    <h2 class="text-xl font-bold mb-3">🧾 Carrito</h2>
-    <div id="carrito"></div>
-    <div class="border-t mt-3 pt-3 space-y-1 text-lg">
-      <div class="flex justify-between"><span>Subtotal (sin IGV):</span><b id="sub">S/ 0.00</b></div>
-      <div class="flex justify-between"><span>IGV 18%:</span><b id="igv">S/ 0.00</b></div>
-      <div class="flex justify-between text-2xl"><span>Total:</span><b class="text-blue-600" id="total">S/ 0.00</b></div>
-    </div>
-    <select id="pago" class="w-full border p-3 rounded-xl mt-3"><option>Efectivo</option><option>Yape</option><option>Plin</option><option>Tarjeta</option><option>Transferencia</option></select>
-    <input id="recibido" type="number" placeholder="Monto recibido (si es Efectivo)" class="w-full border p-3 rounded-xl mt-2">
-    <div class="text-right font-bold text-green-600 text-xl mt-1">Vuelto: <span id="vuelto">S/ 0.00</span></div>
-    <button onclick="cobrar()" class="w-full bg-blue-600 text-white py-4 rounded-xl text-xl font-bold mt-3 hover:bg-blue-700">💰 COBRAR - F9</button>
-    <p id="msg" class="text-center mt-2 font-bold"></p>
-  </aside>
-</main>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BachStore</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
+body{background:#0f0f0f;color:white;padding:16px}
+.header{display:flex;align-items:center;gap:10px}
+.logo{width:50px;height:50px;background:linear-gradient(135deg,#ff5e3a,#ffb347);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#111}
+.header h1{font-size:24px} .header h1 span{color:#ff7a3c}
+.search{margin:16px 0;background:#1e1e1e;padding:14px;border-radius:16px;color:#888}
+.banner{background:linear-gradient(135deg,#ff5e3a,#ff9a3c);padding:20px;border-radius:20px}
+.banner h2{font-size:26px;line-height:1.1}
+.banner p{margin:8px 0;opacity:.9}
+.banner button{background:#111;color:white;border:none;padding:10px 18px;border-radius:20px;font-weight:bold}
+h3{margin:18px 0 10px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:5px}
+.cat{background:#1e1e1e;padding:9px 16px;border-radius:20px;white-space:nowrap;font-size:14px;cursor:pointer}
+.cat.active{background:#ff5e3a}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{background:#1e1e1e;border-radius:20px;padding:12px;text-align:center}
+.card .img{font-size:40px;background:#2a2a2a;border-radius:14px;padding:12px}
+.card h4{margin:10px 0 4px;font-size:15px}
+.card .price{color:#ffb347;font-weight:bold;font-size:18px}
+.card button{width:100%;margin-top:8px;background:#ff5e3a;border:none;color:white;padding:10px;border-radius:12px;font-weight:bold}
+</style>
+</head>
+<body>
+<div class="header"><div class="logo">B</div><h1>Bach<span>Store</span></h1></div>
+<div class="search">🔍 Buscar productos...</div>
+<div class="banner"><p>OFERTA DEL DÍA</p><h2>¡Hoy todo<br>con descuento!</h2><p>Envío rápido en tu zona</p><button>Ver Ofertas →</button></div>
+<h3>Categorías</h3>
+<div class="cats" id="cats"><div class="cat active">Todos</div></div>
+<h3>Productos</h3>
+<div class="grid" id="grid"></div>
 <script>
-let productos=[], carrito=[];
 async function cargar(){
-  const r = await fetch('http://localhost:3001/api/productos'); productos = await r.json();
-  const d = await fetch('http://localhost:3001/api/dashboard'); const j = await d.json();
-  document.getElementById('kpi').textContent = `📦 ${j.totalProductos} productos | Hoy: S/ ${j.ventasHoy}`;
-  mostrar(productos);
+  try{
+    let r=await fetch('/api/categorias'); let cats=await r.json();
+    document.getElementById('cats').innerHTML='<div class=\"cat active\">Todos</div>'+cats.map(c=>`<div class=\"cat\">${c.nombre}</div>`).join('');
+    let r2=await fetch('/api/productos'); let prods=await r2.json();
+    if(prods.length===0) document.getElementById('grid').innerHTML='<p style=\"grid-column:1/3;text-align:center;color:#888\">Aún no hay productos.<br>Crea uno en Workbench ✨</p>';
+    else document.getElementById('grid').innerHTML=prods.map(p=>`<div class=\"card\"><div class=\"img\">🛍️</div><h4>${p.nombre}</h4><div class=\"price\">S/ ${p.precio_venta}</div><button>Agregar +</button></div>`).join('');
+  }catch(e){ document.getElementById('grid').innerHTML='<p>Conectando con tu API...</p>' }
 }
-function mostrar(lista){
-  document.getElementById('grid').innerHTML = lista.map(p=>`
-    <div onclick="agregar(${p.id})" class="bg-white p-4 rounded-2xl shadow cursor-pointer hover:shadow-lg ${p.stock<=p.stock_minimo?'border-2 border-red-400':''}">
-      <div class="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded-full inline-block">${p.categoria||''}</div>
-      <h3 class="font-bold mt-2">${p.nombre}</h3>
-      <p class="text-gray-500 text-sm">Stock: ${p.stock} ${p.stock<=p.stock_minimo?'⚠️ BAJO':''}</p>
-      <p class="text-2xl font-bold text-blue-600 mt-1">S/ ${p.precio_venta}</p>
-      <p class="text-xs text-green-600">Margen ${p.margen}%</p>
-      <button class="bg-blue-600 text-white w-full py-2 rounded-lg mt-2">+ Agregar</button>
-    </div>`).join('');
-}
-function agregar(id){
-  const p = productos.find(x=>x.id===id);
-  if(p.stock===0) return alert('❌ Stock insuficiente');
-  const item = carrito.find(x=>x.producto_id===id);
-  if(item){ if(item.cantidad+1>p.stock) return alert('❌ Stock insuficiente'); item.cantidad++; }
-  else carrito.push({producto_id:id, nombre:p.nombre, precio_unitario:parseFloat(p.precio_venta), cantidad:1, stock:p.stock});
-  renderCarrito();
-}
-function renderCarrito(){
-  let totalConIGV=0;
-  document.getElementById('carrito').innerHTML = carrito.map((it,i)=>{ const st=it.cantidad*it.precio_unitario; totalConIGV+=st; return `<div class="flex justify-between border-b py-2"><div><b>${it.nombre}</b><br><button onclick="cambiar(${i},-1)" class="bg-slate-200 px-2 rounded">-</button> ${it.cantidad} <button onclick="cambiar(${i},1)" class="bg-slate-200 px-2 rounded">+</button> x S/ ${it.precio_unitario}</div><b>S/ ${st.toFixed(2)}</b></div>`}).join('') || '<p class="text-gray-400">Carrito vacío</p>';
-  const sub = totalConIGV/1.18, igv = totalConIGV-sub;
-  document.getElementById('sub').textContent='S/ '+sub.toFixed(2);
-  document.getElementById('igv').textContent='S/ '+igv.toFixed(2);
-  document.getElementById('total').textContent='S/ '+totalConIGV.toFixed(2);
-  const rec = parseFloat(document.getElementById('recibido').value)||0;
-  document.getElementById('vuelto').textContent='S/ '+(rec-totalConIGV>0?(rec-totalConIGV).toFixed(2):'0.00');
-}
-function cambiar(i,d){ carrito[i].cantidad+=d; if(carrito[i].cantidad<=0) carrito.splice(i,1); renderCarrito(); }
-async function cobrar(){
-  if(!carrito.length) return alert('Carrito vacío');
-  const items = carrito.map(c=>({producto_id:c.producto_id, cantidad:c.cantidad, precio_unitario:c.precio_unitario}));
-  const r = await fetch('http://localhost:3001/api/ventas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items, metodo_pago:document.getElementById('pago').value, monto_recibido:parseFloat(document.getElementById('recibido').value)||0, usuario_id:1})});
-  const j = await r.json();
-  if(j.error) return alert(j.error);
-  document.getElementById('msg').textContent=`✅ Venta #${j.venta_id} - Total S/ ${j.total} - Vuelto S/ ${j.vuelto}`;
-  carrito=[]; renderCarrito(); cargar();
-}
-document.getElementById('buscador').addEventListener('input', e=>{ const t=e.target.value.toLowerCase(); mostrar(productos.filter(p=>p.nombre.toLowerCase().includes(t)||p.codigo_barras.includes(t))) });
-document.getElementById('recibido').addEventListener('input', renderCarrito);
-document.addEventListener('keydown', e=>{ if(e.key==='F9'){ e.preventDefault(); cobrar(); } });
 cargar();
-</script></body></html>
+</script>
+</body>
+</html>
