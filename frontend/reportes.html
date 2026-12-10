@@ -1,0 +1,50 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Reportes - BachStore</title>
+<style>body{font-family:Arial;background:#F8FAFC;margin:0}header{background:#111827;color:#fff;padding:15px 20px;display:flex;justify-content:space-between}header a{color:#fff;margin-left:12px;text-decoration:none}.card{background:#fff;margin:20px;padding:20px;border-radius:12px}input{padding:10px;margin:5px;border:1px solid #ddd;border-radius:8px}button{padding:10px 15px;border:0;border-radius:8px;color:#fff;font-weight:bold;cursor:pointer}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}.kpi{display:inline-block;background:#111827;color:#fff;padding:15px 20px;border-radius:12px;margin:5px}.boleta{display:none;position:fixed;inset:0;background:#0008;justify-content:center;align-items:center}.boleta>div{background:#fff;padding:25px;width:320px;border-radius:12px;text-align:center}</style></head>
+<body><header><b>📊 BachStore - Reportes</b><div><a href="dashboard.html">Dashboard</a> <a href="index.html">POS</a> <a href="productos.html">Inventario</a> <a href="compras.html">Compras</a></div></header>
+
+<div class="card"><span class="kpi">💰 Hoy: S/ <b id="hoy">0</b></span><span class="kpi">📅 Mes: S/ <b id="mes">0</b></span><span class="kpi">📦 Ventas hoy: <b id="cantHoy">0</b></span><button style="background:#16A34A" onclick="exportar()">⬇ Exportar Excel</button></div>
+
+<div class="card"><h3>🔍 Filtrar por fecha</h3><input type="date" id="f_desde"><input type="date" id="f_hasta"><button style="background:#2563EB" onclick="cargar()">Filtrar</button></div>
+
+<div class="card"><h3>🧾 Últimas Ventas - Boleta</h3><table><thead><tr><th>ID</th><th>Fecha</th><th>Total</th><th>Método</th><th>Boleta</th></tr></thead><tbody id="ventas"></tbody></table></div>
+
+<div class="card"><h3>🏆 Top 5 Más Vendidos</h3><table><thead><tr><th>Producto</th><th>Vendidos</th></tr></thead><tbody id="top"></tbody></table></div>
+
+<div class="card"><h3>💹 Utilidad por Producto</h3><table><thead><tr><th>Producto</th><th>Compra</th><th>Venta</th><th>Ganancia / und</th><th>Vendidos</th><th>Ganancia Total</th></tr></thead><tbody id="utilidad"></tbody></table></div>
+
+<div class="card"><h3>⚠️ Stock Bajo</h3><table><thead><tr><th>Producto</th><th>Stock</th><th>Mínimo</th></tr></thead><tbody id="bajo"></tbody></table></div>
+
+<div class="boleta" id="modalBoleta"><div>
+<h2>BACHSTORE</h2><p>RUC: 20601234567<br>Av. Principal 123 - Lima<br>BOLETA DE VENTA</p><hr><p id="b_detalle"></p><hr><p id="b_total"></p><img id="b_qr" width="120"><p>¡Gracias por su compra!</p><button style="background:#2563EB" onclick="window.print()">🖨️ Imprimir / PDF</button> <button style="background:#666" onclick="document.getElementById('modalBoleta').style.display='none'">Cerrar</button>
+</div></div>
+
+<script>
+let datos=null, productos=[];
+async function cargar(){
+  const r=await fetch('http://localhost:3001/api/dashboard/stats'); datos=await r.json();
+  const rp=await fetch('http://localhost:3001/api/productos'); productos=await rp.json();
+  document.getElementById('hoy').innerText=parseFloat(datos.ventasHoy.monto||0).toFixed(2);
+  document.getElementById('mes').innerText=parseFloat(datos.ventasMes.monto||0).toFixed(2);
+  document.getElementById('cantHoy').innerText=datos.ventasHoy.total||0;
+  const desde=document.getElementById('f_desde').value, hasta=document.getElementById('f_hasta').value;
+  let ventas=datos.ultimas||[];
+  if(desde) ventas=ventas.filter(v=>v.fecha>=desde);
+  if(hasta) ventas=ventas.filter(v=>v.fecha<=hasta+' 23:59:59');
+  document.getElementById('ventas').innerHTML=ventas.map(v=>`<tr><td>#${v.id}</td><td>${new Date(v.fecha).toLocaleString()}</td><td>S/ ${parseFloat(v.total).toFixed(2)}</td><td>${v.metodo_pago||'Efectivo'}</td><td><button style="background:#F59E0B" onclick="boleta(${v.id},'${v.fecha}','${v.total}','${v.metodo_pago||'Efectivo'}')">🧾 Boleta</button></td></tr>`).join('')||'<tr><td colspan=5>Sin ventas en ese rango</td></tr>';
+  document.getElementById('top').innerHTML=(datos.top||[]).map(t=>`<tr><td>${t.nombre}</td><td>${t.vendidos}</td></tr>`).join('');
+  document.getElementById('bajo').innerHTML=(datos.bajoStock||[]).map(p=>`<tr><td>${p.nombre}</td><td style="color:red"><b>${p.stock}</b></td><td>${p.stock_minimo}</td></tr>`).join('')||'<tr><td colspan=3>Sin stock bajo ✅</td></tr>';
+  const mapa={}; (datos.top||[]).forEach(t=>mapa[t.nombre]=parseInt(t.vendidos));
+  document.getElementById('utilidad').innerHTML=productos.map(p=>{ const vend=mapa[p.nombre]||0; const gan=(p.precio_venta-p.precio_compra); return `<tr><td>${p.nombre}</td><td>S/ ${p.precio_compra}</td><td>S/ ${p.precio_venta}</td><td>S/ ${gan.toFixed(2)}</td><td>${vend}</td><td><b>S/ ${(gan*vend).toFixed(2)}</b></td></tr>`}).join('');
+}
+function boleta(id,fecha,total,metodo){
+  document.getElementById('b_detalle').innerHTML=`Boleta #${id}<br>Fecha: ${new Date(fecha).toLocaleString()}<br>Método: ${metodo}`;
+  document.getElementById('b_total').innerHTML=`<b>TOTAL: S/ ${parseFloat(total).toFixed(2)}</b>`;
+  document.getElementById('b_qr').src='https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=BachStore-Boleta-'+id+'-Total-'+total;
+  document.getElementById('modalBoleta').style.display='flex';
+}
+function exportar(){
+  let csv='ID,Fecha,Total,Metodo\n'+(datos.ultimas||[]).map(v=>`${v.id},${v.fecha},${v.total},${v.metodo_pago}`).join('\n');
+  let a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'})); a.download='reporte_ventas_bachstore.csv'; a.click();
+}
+cargar();
+</script></body></html>

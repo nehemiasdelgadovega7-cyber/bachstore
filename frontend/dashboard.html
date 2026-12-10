@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Dashboard - BachStore</title><script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>body{font-family:Arial;background:#F8FAFC;margin:0}header{background:#111827;color:#fff;padding:15px 20px;display:flex;justify-content:space-between}header a{color:#fff;margin-left:12px;text-decoration:none}.kpi{display:inline-block;background:#fff;padding:20px;border-radius:12px;margin:10px;min-width:150px;box-shadow:0 2px 8px #0001}.card{background:#fff;margin:20px;padding:20px;border-radius:12px}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #eee}</style></head>
+<body><header><b>📊 BachStore - Dashboard Premium</b><div><span id="user"></span> <a href="index.html">POS</a> <a href="productos.html">Inventario</a> <a href="compras.html">Compras</a> <a href="reportes.html">Reportes</a> <a href="#" onclick="localStorage.removeItem('token');location.href='login.html'">Salir</a></div></header>
+<div><div class="kpi">💰 Hoy<br><b style="font-size:24px">S/ <span id="hoy">0</span></b></div><div class="kpi">📅 Mes<br><b style="font-size:24px">S/ <span id="mes">0</span></b></div><div class="kpi">📦 Ventas Hoy<br><b style="font-size:24px" id="cant">0</b></div><div class="kpi">⚠️ Stock Bajo<br><b style="font-size:24px;color:red" id="bajoN">0</b></div></div>
+<div class="card"><h3>📈 Ventas Últimos 10 Días</h3><canvas id="chartVentas" height="80"></canvas></div>
+<div class="card"><h3>🥧 Productos por Categoría</h3><canvas id="chartCat" height="80"></canvas></div>
+<div class="card"><h3>🏆 Top 5 Más Vendidos</h3><table><thead><tr><th>Producto</th><th>Vendidos</th></tr></thead><tbody id="top"></tbody></table></div>
+<div class="card"><h3>⚠️ Alertas Stock Bajo</h3><table><tbody id="bajo"></tbody></table></div>
+<script>
+async function cargar(){
+  const r=await fetch('http://localhost:3001/api/dashboard/stats'); const d=await r.json();
+  document.getElementById('hoy').innerText=parseFloat(d.ventasHoy.monto||0).toFixed(2);
+  document.getElementById('mes').innerText=parseFloat(d.ventasMes.monto||0).toFixed(2);
+  document.getElementById('cant').innerText=d.ventasHoy.total||0;
+  document.getElementById('bajoN').innerText=(d.bajoStock||[]).length;
+  document.getElementById('top').innerHTML=(d.top||[]).map(t=>`<tr><td>${t.nombre}</td><td>${t.vendidos}</td></tr>`).join('');
+  document.getElementById('bajo').innerHTML=(d.bajoStock||[]).map(p=>`<tr><td>${p.nombre}</td><td style="color:red">Stock: ${p.stock} / Mín: ${p.stock_minimo}</td></tr>`).join('')||'<tr><td>Sin alertas ✅</td></tr>';
+  new Chart(document.getElementById('chartVentas'),{type:'bar',data:{labels:(d.ultimas||[]).slice(0,10).map(v=>v.fecha),datasets:[{label:'Ventas S/',data:(d.ultimas||[]).slice(0,10).map(v=>v.total),backgroundColor:'#2563EB'}]}});
+  new Chart(document.getElementById('chartCat'),{type:'doughnut',data:{labels:(d.porCategoria||[]).map(c=>c.nombre),datasets:[{data:(d.porCategoria||[]).map(c=>c.total),backgroundColor:['#2563EB','#F59E0B','#10B981','#EF4444','#8B5CF6']}]}});
+}
+cargar();
+</script></body></html>

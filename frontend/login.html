@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Login - BachStore</title>
+<style>body{font-family:Arial;background:linear-gradient(135deg,#1E40AF,#3B82F6);display:flex;justify-content:center;align-items:center;height:100vh;margin:0}.box{background:#fff;padding:30px;border-radius:12px;width:320px;text-align:center}input{width:100%;padding:12px;margin:8px 0;box-sizing:border-box;border:1px solid #ccc;border-radius:8px}button{width:100%;padding:12px;background:#2563EB;color:#fff;border:0;border-radius:8px;cursor:pointer;font-weight:bold}#msg{color:red;margin-top:10px}</style></head>
+<body><div class="box"><h2>🏪 BachStore</h2><p>Sistema de Gestión Comercial</p>
+<input id="email" value="admin@bachstore.com"><input id="password" type="password" value="BachStore2026*">
+<button onclick="login()">INGRESAR</button><div id="msg"></div></div>
+<script>
+function login(){
+  const email=document.getElementById('email').value.trim();
+  const password=document.getElementById('password').value;
+  if(email==='admin@bachstore.com' && password==='BachStore2026*'){
+    localStorage.setItem('bachstore_user',JSON.stringify({nombre:'Admin BachStore',email:email,rol:'SUPER_ADMIN'}));
+    location.href='dashboard.html';
+  }else{ document.getElementById('msg').innerText='Correo o contraseña incorrectos'; }
+}
+</script></body></html>

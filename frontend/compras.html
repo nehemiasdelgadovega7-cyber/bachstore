@@ -1,0 +1,34 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Compras - BachStore</title>
+<style>body{font-family:Arial;background:#F8FAFC;margin:0}header{background:#111827;color:#fff;padding:15px 20px;display:flex;justify-content:space-between}header a{color:#fff;margin-left:12px;text-decoration:none}.card{background:#fff;margin:20px;padding:20px;border-radius:12px}input,select{padding:10px;margin:5px;border:1px solid #ddd;border-radius:8px}button{padding:10px 15px;border:0;border-radius:8px;color:#fff;font-weight:bold;cursor:pointer}table{width:100%;border-collapse:collapse}th,td{padding:10px;border-bottom:1px solid #eee;text-align:left}</style></head>
+<body><header><b>🚚 BachStore - Compras</b><div><a href="dashboard.html">Dashboard</a> <a href="index.html">POS</a> <a href="productos.html">Inventario</a></div></header>
+<div class="card"><h3>➕ Nuevo Proveedor</h3><input id="p_nombre" placeholder="Nombre proveedor"><input id="p_ruc" placeholder="RUC"><input id="p_telefono" placeholder="Teléfono"><button style="background:#2563EB" onclick="guardarProveedor()">Guardar Proveedor</button><p id="msgProv"></p></div>
+<div class="card"><h3>🛒 Registrar Compra - Esto AUMENTA Stock</h3><select id="c_proveedor"></select><select id="c_producto"></select><input id="c_cantidad" type="number" placeholder="Cantidad"><input id="c_precio" type="number" step="0.01" placeholder="Precio compra"><button style="background:#059669" onclick="registrarCompra()">REGISTRAR COMPRA</button><p id="msgCompra"></p><p><b>⚠️ Al registrar, el stock sube automáticamente.</b></p></div>
+<div class="card"><h3>📋 Proveedores</h3><table><thead><tr><th>Nombre</th><th>RUC</th><th>Teléfono</th><th>Acción</th></tr></thead><tbody id="listaProv"></tbody></table></div>
+<div class="card"><h3>📦 Historial de Compras</h3><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Producto</th><th>Cant.</th><th>Precio</th><th>Total</th></tr></thead><tbody id="listaCompras"></tbody></table></div>
+<script>
+const API='http://localhost:3001/api/productos';
+let productos=[], proveedores=JSON.parse(localStorage.getItem('proveedores')||'[{"nombre":"Distribuidora Alicorp","ruc":"20100000001","telefono":"999999999"},{"nombre":"Gloria S.A.","ruc":"20100000002","telefono":"988888888"}]');
+let compras=JSON.parse(localStorage.getItem('compras')||'[]');
+async function cargarProductos(){ try{ const r=await fetch(API); productos=await r.json(); document.getElementById('c_producto').innerHTML=productos.map(p=>`<option value="${p.id}">${p.nombre} - Stock actual: ${p.stock} - S/ ${p.precio_venta}</option>`).join(''); }catch(e){ document.getElementById('msgCompra').innerText='❌ Backend apagado'; } }
+function mostrarProveedores(){ document.getElementById('c_proveedor').innerHTML=proveedores.map((p,i)=>`<option value="${i}">${p.nombre}</option>`).join(''); document.getElementById('listaProv').innerHTML=proveedores.map((p,i)=>`<tr><td>${p.nombre}</td><td>${p.ruc}</td><td>${p.telefono}</td><td><button style="background:#DC2626" onclick="eliminarProv(${i})">Eliminar</button></td></tr>`).join(''); }
+function mostrarCompras(){ document.getElementById('listaCompras').innerHTML=compras.map(c=>`<tr><td>${c.fecha}</td><td>${c.proveedor}</td><td>${c.producto}</td><td>${c.cantidad}</td><td>S/ ${c.precio}</td><td>S/ ${(c.cantidad*c.precio).toFixed(2)}</td></tr>`).join(''); }
+function guardarProveedor(){ const nombre=document.getElementById('p_nombre').value; if(!nombre){alert('Pon nombre');return;} proveedores.push({nombre, ruc:document.getElementById('p_ruc').value, telefono:document.getElementById('p_telefono').value}); localStorage.setItem('proveedores',JSON.stringify(proveedores)); mostrarProveedores(); document.getElementById('msgProv').innerText='✅ Proveedor guardado'; }
+function eliminarProv(i){ proveedores.splice(i,1); localStorage.setItem('proveedores',JSON.stringify(proveedores)); mostrarProveedores(); }
+async function registrarCompra(){
+  const prodId=document.getElementById('c_producto').value;
+  const cant=parseInt(document.getElementById('c_cantidad').value);
+  const precio=parseFloat(document.getElementById('c_precio').value);
+  const prov=proveedores[document.getElementById('c_proveedor').value];
+  if(!cant||!precio){ alert('Falta cantidad y precio'); return; }
+  const p=productos.find(x=>x.id==prodId);
+  const nuevoStock=(p.stock||0)+cant;
+  const r=await fetch(API+'/'+prodId+'/ajuste',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cantidad_nueva:nuevoStock,motivo:'Compra - '+prov.nombre,usuario:'admin'})});
+  const txt=await r.text();
+  if(r.ok){
+    compras.unshift({fecha:new Date().toLocaleString(), proveedor:prov.nombre, producto:p.nombre, cantidad:cant, precio});
+    localStorage.setItem('compras',JSON.stringify(compras)); mostrarCompras(); cargarProductos();
+    document.getElementById('msgCompra').innerText=`✅ Compra registrada. ${p.nombre}: Stock ${p.stock} → ${nuevoStock}`;
+  } else document.getElementById('msgCompra').innerText='❌ Error '+r.status+': '+txt;
+}
+mostrarProveedores(); mostrarCompras(); cargarProductos();
+</script></body></html>
