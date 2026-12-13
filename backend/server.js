@@ -2,7 +2,7 @@ const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
 const path = require('path');
-require('dotenv').config();
+require('dotenv').config({ path: __dirname + '/.env' });
 
 const app = express();
 app.use(cors());
@@ -13,6 +13,7 @@ const pool = mysql.createPool({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   database: process.env.DB_NAME,
+  port: process.env.DB_PORT || 3306,
   waitForConnections: true,
   connectionLimit: 10,
   allowPublicKeyRetrieval: true
@@ -22,6 +23,28 @@ const pool = mysql.createPool({
 app.use(express.static(path.join(__dirname, '../frontend')));
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/index.html'));
+});
+
+// ===== CATEGORIAS POR NEGOCIO - CLAVE PARA TODO TIPO DE NEGOCIO =====
+app.get('/api/categorias', async (req,res)=>{
+  try{
+    const negocio_id = req.query.negocio_id || 1;
+    // Si el negocio ya tiene sus categorías, muestra solo las suyas
+    const [propias] = await pool.query("SELECT * FROM categorias WHERE negocio_id=?", [negocio_id]);
+    if(propias.length > 0) return res.json(propias);
+    // Si es negocio viejo sin categorías propias, muestra las generales
+    const [rows]=await pool.query("SELECT * FROM categorias WHERE negocio_id IS NULL");
+    res.json(rows);
+  }catch(e){res.status(500).json({error:e.message})}
+});
+
+app.post('/api/categorias', async (req,res)=>{
+  try{
+    const { nombre, negocio_id } = req.body;
+    if(!nombre || !negocio_id) return res.status(400).json({error:'Falta nombre y negocio_id'});
+    const [r] = await pool.query("INSERT INTO categorias (nombre, negocio_id) VALUES (?,?)", [nombre, negocio_id]);
+    res.json({id: r.insertId, mensaje:'Categoría creada ✅'});
+  }catch(e){res.status(500).json({error:e.message})}
 });
 
 app.get('/api/dashboard', async (req, res) => {
@@ -51,16 +74,23 @@ app.post('/api/productos', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// CORREGIDO: Ahora verifica que el producto sea de TU negocio
 app.put('/api/productos/:id', async (req,res)=>{
   try{
-    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id} = req.body;
-    await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=? WHERE id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id,req.params.id]);
+    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id} = req.body;
+    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id,req.params.id, negocio_id]);
+    if(r.affectedRows===0) return res.status(404).json({error:'No puedes editar un producto que no es tuyo'});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
 });
 
 app.delete('/api/productos/:id', async (req,res)=>{
-  try{ await pool.query("UPDATE productos SET activo=0 WHERE id=?",[req.params.id]); res.json({ok:true}); }catch(e){res.status(500).json({error:e.message})}
+  try{
+    const negocio_id = req.query.negocio_id || req.body.negocio_id;
+    const [r] = await pool.query("UPDATE productos SET activo=0 WHERE id=? AND negocio_id=?",[req.params.id, negocio_id]);
+    if(r.affectedRows===0) return res.status(404).json({error:'No puedes eliminar un producto que no es tuyo'});
+    res.json({ok:true});
+  }catch(e){res.status(500).json({error:e.message})}
 });
 
 app.post('/api/productos/:id/ajuste', async (req,res)=>{
@@ -74,12 +104,6 @@ app.post('/api/productos/:id/ajuste', async (req,res)=>{
   }catch(e){res.status(500).json({error:e.message})}
 });
 
-app.get('/api/categorias', async (req,res)=>{
-  try{
-    const [rows]=await pool.query("SELECT * FROM categorias"); res.json(rows);
-  }catch(e){res.status(500).json({error:e.message})}
-});
-
 app.post('/api/ventas', async (req, res) => {
   const { cliente_id, usuario_id, items, descuento = 0, metodo_pago, monto_recibido, negocio_id } = req.body;
   const conn = await pool.getConnection();
@@ -87,7 +111,7 @@ app.post('/api/ventas', async (req, res) => {
     await conn.beginTransaction();
     let subtotalSinIGV = 0;
     for (const it of items) {
-      const [prod] = await conn.query(`SELECT * FROM productos WHERE id=? FOR UPDATE`, [it.producto_id]);
+      const [prod] = await conn.query(`SELECT * FROM productos WHERE id=? AND negocio_id=? FOR UPDATE`, [it.producto_id, negocio_id]);
       if (!prod[0] || prod[0].stock < it.cantidad) throw new Error(`Stock insuficiente: ${prod[0]?.nombre || it.producto_id}`);
       subtotalSinIGV += it.cantidad * it.precio_unitario;
     }
@@ -115,22 +139,37 @@ app.post('/api/login', async (req, res) => {
     const [rows] = await pool.query("SELECT * FROM negocios WHERE email=? AND password=? AND activo=1", [email, password]);
     if (rows.length === 0) return res.status(401).json({ error: 'Correo o contraseña incorrectos' });
     const n = rows[0];
-    res.json({ ok: true, negocio: { id: n.id, nombre_negocio: n.nombre_negocio, dueno: n.dueno, email: n.email } });
+    res.json({ ok: true, negocio: { id: n.id, nombre_negocio: n.nombre_negocio, dueno: n.dueno, email: n.email, tipo_negocio: n.tipo_negocio || 'general' } });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// REGISTRAR NUEVO NEGOCIO - PARA ALQUILAR
+// REGISTRAR NUEVO NEGOCIO - PARA ALQUILAR - CON TIPO DE NEGOCIO
 app.post('/api/negocios', async (req, res) => {
-  const { nombre_negocio, dueno, email, password, telefono } = req.body;
+  const { nombre_negocio, dueno, email, password, telefono, tipo_negocio } = req.body;
   try {
-    const [r] = await pool.query("INSERT INTO negocios (nombre_negocio, dueno, email, password, telefono) VALUES (?,?,?,?,?)", [nombre_negocio, dueno, email, password, telefono || null]);
-    res.json({ id: r.insertId, mensaje: 'Negocio creado ✅' });
+    const [r] = await pool.query("INSERT INTO negocios (nombre_negocio, dueno, email, password, telefono, tipo_negocio) VALUES (?,?,?,?,?,?)", [nombre_negocio, dueno, email, password, telefono || null, tipo_negocio || 'general']);
+    const negocio_id = r.insertId;
+    // Categorías por defecto según el tipo de negocio - ESTO ES LO DIFERENTE
+    const plantillas = {
+      bodega: ['Bebidas','Snacks','Lácteos','Abarrotes','Limpieza'],
+      ropa: ['Polos','Pantalones','Casacas','Zapatillas','Accesorios'],
+      celulares: ['Celulares','Accesorios','Fundas','Cargadores','Repuestos'],
+      comida: ['Platos','Bebidas','Postres','Combos','Extras'],
+      ferreteria: ['Herramientas','Pinturas','Tornillos','Eléctricos','Plomería'],
+      farmacia: ['Medicinas','Vitaminas','Cuidado Personal','Bebés','Primeros Auxilios'],
+      general: ['General','Ofertas','Nuevos']
+    };
+    const cats = plantillas[tipo_negocio] || plantillas.general;
+    for(let c of cats){
+      await pool.query("INSERT INTO categorias (nombre, negocio_id) VALUES (?,?)", [c, negocio_id]);
+    }
+    res.json({ id: negocio_id, mensaje: 'Negocio creado ✅ con sus categorías' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.get('/api/negocios', async (req, res) => {
   try {
-    const [rows] = await pool.query("SELECT id, nombre_negocio, dueno, email, telefono, plan, activo, fecha_registro FROM negocios");
+    const [rows] = await pool.query("SELECT id, nombre_negocio, dueno, email, telefono, plan, activo, fecha_registro, tipo_negocio FROM negocios");
     res.json(rows);
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -143,7 +182,7 @@ app.get('/api/dashboard/stats', async (req, res) => {
     const [bajoStock] = await pool.query("SELECT * FROM productos WHERE stock <= stock_minimo AND activo=1 AND negocio_id=?", [negocio_id]);
     const [top] = await pool.query("SELECT p.nombre, SUM(dv.cantidad) as vendidos FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id WHERE p.negocio_id=? GROUP BY p.id ORDER BY vendidos DESC LIMIT 5", [negocio_id]);
     const [ultimas] = await pool.query("SELECT * FROM ventas WHERE negocio_id=? ORDER BY id DESC LIMIT 10", [negocio_id]);
-    const [porCategoria] = await pool.query("SELECT c.nombre, COUNT(p.id) as total FROM categorias c LEFT JOIN productos p ON p.categoria_id=c.id AND p.negocio_id=? GROUP BY c.id", [negocio_id]);
+    const [porCategoria] = await pool.query("SELECT c.nombre, COUNT(p.id) as total FROM categorias c LEFT JOIN productos p ON p.categoria_id=c.id AND p.negocio_id=? WHERE c.negocio_id=? OR c.negocio_id IS NULL GROUP BY c.id", [negocio_id, negocio_id]);
     res.json({ ventasHoy: ventasHoy[0], ventasMes: ventasMes[0], bajoStock, top, ultimas, porCategoria });
   } catch(e){ res.status(500).json({ error: e.message }); }
 });
