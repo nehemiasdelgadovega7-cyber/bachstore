@@ -109,7 +109,13 @@ let negocio = JSON.parse(localStorage.getItem('bachstore_negocio') || 'null');
 let catsGlobal=[]; let todosProductos=[]; let categoriaActual='Todos'; let editandoId=null;
 let carrito = JSON.parse(localStorage.getItem('bachstore_carrito') || '[]');
 let clientesGlobal = []; let ventasGlobal = []; let ventasFiltradas = [];
-let fotoTemp = ''; let ultimaVentaId = null; let scanner = null; let ventaActual = null;
+let fotoTemp = '';
+document.getElementById('fotoCelular').addEventListener('change', function(e){
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = function(ev){ fotoTemp = ev.target.result; };
+  r.readAsDataURL(f);
+}); let ultimaVentaId = null; let scanner = null; let ventaActual = null;
 let modoCajero = false; let soloStockBajo = false;
 
 function toast(msg){ let t=document.getElementById('toast'); t.innerText=msg; t.style.display='block'; setTimeout(()=>{ t.style.display='none'; }, 2800); }
