@@ -77,6 +77,37 @@ h3{margin:18px 0 10px}
 <div class="banner"><p>OFERTA DEL DÍA</p><h2>¡Hoy todo<br>con descuento!</h2><p>Envío rápido en tu zona</p><button onclick="verOfertas()">Ver Ofertas →</button></div>
 <h3>Categorías</h3>
 <div class="cats" id="cats"></div>
+
+<h3>📊 Mi Negocio Hoy</h3>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:10px">
+  <div style="background:#1e1e1e;padding:16px;border-radius:16px;text-align:center">
+    <div style="font-size:12px;color:#aaa">VENTAS HOY</div>
+    <div id="dashHoy" style="font-size:22px;font-weight:bold;color:#7dff8a">S/ 0.00</div>
+    <div id="dashHoyCant" style="font-size:12px;color:#aaa">0 ventas</div>
+  </div>
+  <div style="background:#1e1e1e;padding:16px;border-radius:16px;text-align:center">
+    <div style="font-size:12px;color:#aaa">VENTAS DEL MES</div>
+    <div id="dashMes" style="font-size:22px;font-weight:bold;color:#ffb347">S/ 0.00</div>
+    <div id="dashMesCant" style="font-size:12px;color:#aaa">0 ventas</div>
+  </div>
+  <div style="background:#1e1e1e;padding:16px;border-radius:16px;text-align:center">
+    <div style="font-size:12px;color:#aaa">⚠️ STOCK BAJO</div>
+    <div id="dashBajo" style="font-size:22px;font-weight:bold;color:#ff8a8a">0 productos</div>
+    <div style="font-size:12px;color:#aaa">Se están acabando</div>
+  </div>
+  <div style="background:#1e1e1e;padding:16px;border-radius:16px;text-align:center">
+    <div style="font-size:12px;color:#aaa">🏆 MÁS VENDIDO</div>
+    <div id="dashTop" style="font-size:16px;font-weight:bold;color:white">Aún no hay ventas</div>
+    <div style="font-size:12px;color:#aaa">Top 1 de tu tienda</div>
+  </div>
+</div>
+
+<div style="background:#1e1e1e;padding:14px;border-radius:16px;margin-bottom:10px">
+  <b>💰 Cierre de Caja - Hoy</b>
+  <div id="cierreCaja" style="font-size:13px;line-height:1.8;margin-top:6px;color:#ccc">Cargando...</div>
+  <button onclick="cargarDashboard()" style="width:100%;margin-top:8px;background:#2a2a2a;color:white;border:1px solid #444;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer">🔄 Actualizar Dashboard</button>
+</div>
+
 <h3>Productos</h3>
 <div class="grid" id="grid"></div>
 </div>
@@ -123,7 +154,7 @@ h3{margin:18px 0 10px}
 <input id="montoRecibido" type="number" placeholder="Ej. 50" oninput="calcularVuelto()">
 <div id="vueltoTexto" style="margin:8px 0;font-weight:bold;color:#ffb347"></div>
 <button class="btn-save" onclick="confirmarVenta()">✅ Confirmar Venta - Cobrar</button>
-<button class="btn-close" onclick="cerrarCarrito()">Seguir vendiendo</button>
+<button class="btn-close" onclick="cerrarCarrito()">⬅️ Atrás - Seguir vendiendo</button>
 <button style="background:#3a1a1a;color:#ff8a8a" onclick="vaciarCarrito()">🗑️ Vaciar carrito</button>
 </div></div>
 
@@ -137,7 +168,8 @@ h3{margin:18px 0 10px}
 <div id="modalTicket" class="modal"><div class="form" style="background:#eee">
 <div class="ticket" id="contenidoTicket"></div>
 <button class="btn-save" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
-<button class="btn-close" onclick="cerrarTicket()">Cerrar</button>
+<button style="background:#2a2a2a;color:white" onclick="cerrarTicket()">⬅️ Volver a la Tienda</button>
+<button style="background:#ff5e3a;color:white" onclick="cerrarTicket(); abrirCarrito()">🛒 Hacer otra venta</button>
 </div></div>
 
 <script>
@@ -155,7 +187,7 @@ function mostrarTienda(){
     document.getElementById('loginScreen').style.display='none';
     document.getElementById('tienda').style.display='block';
     document.getElementById('nombreNegocio').innerText = negocio.nombre_negocio + ' - ' + negocio.dueno;
-    cargar(); actualizarBarra();
+    cargar(); actualizarBarra(); cargarDashboard();
   }
 }
 async function hacerLogin(){
@@ -203,6 +235,35 @@ function verOfertas(){
   document.getElementById('buscarInput').value='';
   aplicarFiltros();
   document.getElementById('grid').scrollIntoView({behavior:'smooth'});
+}
+
+// ===== DASHBOARD + CIERRE DE CAJA =====
+async function cargarDashboard(){
+  if(!negocio) return;
+  try{
+    let r = await fetch('/api/dashboard/stats?negocio_id='+negocio.id);
+    let d = await r.json();
+    document.getElementById('dashHoy').innerText = 'S/ ' + Number(d.ventasHoy.monto||0).toFixed(2);
+    document.getElementById('dashHoyCant').innerText = d.ventasHoy.total + ' ventas';
+    document.getElementById('dashMes').innerText = 'S/ ' + Number(d.ventasMes.monto||0).toFixed(2);
+    document.getElementById('dashMesCant').innerText = d.ventasMes.total + ' ventas';
+    document.getElementById('dashBajo').innerText = d.bajoStock.length + ' productos';
+    if(d.top && d.top.length>0){
+      document.getElementById('dashTop').innerText = d.top[0].nombre + ' (' + d.top[0].vendidos + ' vendidos)';
+    }
+    let porMetodo = {};
+    (d.ultimas||[]).forEach(v=>{
+      if(new Date(v.fecha).toDateString() === new Date().toDateString()){
+        porMetodo[v.metodo_pago] = (porMetodo[v.metodo_pago]||0) + Number(v.total);
+      }
+    });
+    let html = '';
+    if(Object.keys(porMetodo).length===0) html = 'Hoy aún no hay ventas. Haz tu primera venta ✨';
+    else {
+      for(let m in porMetodo){ html += `💵 ${m}: <b style="color:#ffb347">S/ ${porMetodo[m].toFixed(2)}</b><br>`; }
+    }
+    document.getElementById('cierreCaja').innerHTML = html;
+  }catch(e){ console.log('Dashboard error', e); }
 }
 
 // ===== CARRITO + COMPROBANTES =====
@@ -304,7 +365,7 @@ async function confirmarVenta(){
   carrito=[]; guardarCarrito(); document.getElementById('montoRecibido').value=''; document.getElementById('clienteDoc').value=''; document.getElementById('clienteNombre').value='';
   cerrarCarrito();
   mostrarTicket(d.venta_id);
-  cargar();
+  cargar(); cargarDashboard();
 }
 
 // ===== TICKET / BOLETA / FACTURA BONITO =====
