@@ -33,7 +33,11 @@ app.get('/api/categorias', async (req,res)=>{
     const [propias] = await pool.query("SELECT * FROM categorias WHERE negocio_id=?", [negocio_id]);
     if(propias.length > 0) return res.json(propias);
     const [rows]=await pool.query("SELECT * FROM categorias WHERE negocio_id IS NULL");
-    res.json(rows);
+    if(rows.length > 0) return res.json(rows);
+    // ARREGLO: Si no hay ninguna categoria, creamos General automaticamente
+    await pool.query("INSERT INTO categorias (nombre, negocio_id) VALUES ('General',?)", [negocio_id]);
+    const [nuevas] = await pool.query("SELECT * FROM categorias WHERE negocio_id=?", [negocio_id]);
+    res.json(nuevas);
   }catch(e){res.status(500).json({error:e.message})}
 });
 
@@ -65,11 +69,17 @@ app.get('/api/productos', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// ===== PRODUCTOS PREMIUM - CON FOTO + CODIGO DE BARRAS + IGV =====
+// ===== PRODUCTOS PREMIUM - CON FOTO + CODIGO DE BARRAS + IGV - CORREGIDO =====
 app.post('/api/productos', async (req, res) => {
-  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id, tipo_igv, imagen } = req.body;
+  let { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id, tipo_igv, imagen } = req.body;
   try {
-    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv,imagen) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?)`, [codigo_barras || null, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1, tipo_igv || 'gravado', imagen || null]);
+    // ARREGLO: Si viene vacio '' lo pasamos a null, asi no da error de categoria_id
+    if(!categoria_id) categoria_id = null;
+    if(!proveedor_id) proveedor_id = null;
+    if(!codigo_barras) codigo_barras = null;
+    if(!descripcion) descripcion = null;
+    if(!imagen) imagen = null;
+    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv,imagen) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?)`, [codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1, tipo_igv || 'gravado', imagen]);
     res.json({ id: r.insertId, mensaje: 'Producto creado' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -77,8 +87,11 @@ app.post('/api/productos', async (req, res) => {
 // CORREGIDO: Ahora verifica que el producto sea de TU negocio + tipo_igv + foto + codigo
 app.put('/api/productos/:id', async (req,res)=>{
   try{
-    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id, tipo_igv, imagen, codigo_barras} = req.body;
-    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,tipo_igv=?,imagen=?,codigo_barras=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, tipo_igv || 'gravado', imagen || null, codigo_barras || null, req.params.id, negocio_id]);
+    let {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id, tipo_igv, imagen, codigo_barras} = req.body;
+    if(!categoria_id) categoria_id = null;
+    if(!codigo_barras) codigo_barras = null;
+    if(!imagen) imagen = null;
+    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,tipo_igv=?,imagen=?,codigo_barras=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, tipo_igv || 'gravado', imagen, codigo_barras, req.params.id, negocio_id]);
     if(r.affectedRows===0) return res.status(404).json({error:'No puedes editar un producto que no es tuyo'});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
