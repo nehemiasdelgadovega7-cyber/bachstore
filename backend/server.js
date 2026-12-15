@@ -6,7 +6,8 @@ require('dotenv').config({ path: __dirname + '/.env' });
 
 const app = express();
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ limit: '10mb', extended: true }));
 
 const pool = mysql.createPool({
   host: process.env.DB_HOST,
@@ -64,19 +65,20 @@ app.get('/api/productos', async (req, res) => {
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
+// ===== PRODUCTOS PREMIUM - CON FOTO + CODIGO DE BARRAS + IGV =====
 app.post('/api/productos', async (req, res) => {
-  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id, tipo_igv } = req.body;
+  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id, tipo_igv, imagen } = req.body;
   try {
-    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`, [codigo_barras, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1, tipo_igv || 'gravado']);
+    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv,imagen) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?)`, [codigo_barras || null, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1, tipo_igv || 'gravado', imagen || null]);
     res.json({ id: r.insertId, mensaje: 'Producto creado' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// CORREGIDO: Ahora verifica que el producto sea de TU negocio + tipo_igv
+// CORREGIDO: Ahora verifica que el producto sea de TU negocio + tipo_igv + foto + codigo
 app.put('/api/productos/:id', async (req,res)=>{
   try{
-    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id, tipo_igv} = req.body;
-    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,tipo_igv=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, tipo_igv || 'gravado', req.params.id, negocio_id]);
+    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id, tipo_igv, imagen, codigo_barras} = req.body;
+    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,tipo_igv=?,imagen=?,codigo_barras=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, tipo_igv || 'gravado', imagen || null, codigo_barras || null, req.params.id, negocio_id]);
     if(r.affectedRows===0) return res.status(404).json({error:'No puedes editar un producto que no es tuyo'});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
