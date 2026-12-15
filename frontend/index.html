@@ -7,12 +7,13 @@
 <style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',Arial,sans-serif}
 body{background:#0f0f0f;color:white;padding:16px;padding-bottom:90px}
-.header{display:flex;align-items:center;justify-content:space-between}
+.header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}
 .logo-box{display:flex;align-items:center;gap:10px}
 .logo{width:50px;height:50px;background:linear-gradient(135deg,#ff5e3a,#ffb347);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#111}
 .header h1{font-size:24px} .header h1 span{color:#ff7a3c}
 .btn-add{background:#ff5e3a;color:white;border:none;padding:10px 14px;border-radius:20px;font-weight:bold;cursor:pointer}
 .btn-out{background:#333;color:white;border:none;padding:8px 12px;border-radius:20px;cursor:pointer}
+.btn-ventas{background:#1e1e1e;color:#ffb347;border:1px solid #444;padding:10px 14px;border-radius:20px;font-weight:bold;cursor:pointer}
 .search{margin:16px 0;background:#1e1e1e;padding:14px;border-radius:16px}
 .search input{width:100%;background:transparent;border:none;outline:none;color:white;font-size:15px}
 .banner{background:linear-gradient(135deg,#ff5e3a,#ff9a3c);padding:20px;border-radius:20px}
@@ -20,7 +21,7 @@ body{background:#0f0f0f;color:white;padding:16px;padding-bottom:90px}
 .banner p{margin:8px 0;opacity:.9}
 .banner button{background:#111;color:white;border:none;padding:10px 18px;border-radius:20px;font-weight:bold;cursor:pointer}
 h3{margin:18px 0 10px}
-.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cats{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
 .cats::-webkit-scrollbar{display:none}
 .cat{background:#1e1e1e;padding:9px 16px;border-radius:20px;white-space:nowrap;font-size:14px;cursor:pointer;flex-shrink:0}
 .cat.active{background:#ff5e3a}
@@ -29,11 +30,13 @@ h3{margin:18px 0 10px}
 .card .img{font-size:40px;background:#2a2a2a;border-radius:14px;padding:12px}
 .card h4{margin:10px 0 4px;font-size:15px}
 .card .price{color:#ffb347;font-weight:bold;font-size:18px}
+.card .tag{font-size:11px;padding:3px 8px;border-radius:10px;display:inline-block;margin-top:4px}
+.tag-gravado{background:#2a3a2a;color:#7dff8a}.tag-exo{background:#3a2a1a;color:#ffb347}.tag-ina{background:#2a2a3a;color:#8ab4ff}
 .card button{width:100%;margin-top:8px;background:#ff5e3a;border:none;color:white;padding:10px;border-radius:12px;font-weight:bold;cursor:pointer}
 .card .btn-edit{background:#2a2a2a;border:1px solid #444}
 .card .btn-del{background:#3a1a1a;color:#ff8a8a;border:1px solid #5a2a2a}
 .modal{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.85);align-items:center;justify-content:center;padding:20px;z-index:99}
-.form{background:#1e1e1e;padding:22px;border-radius:20px;width:100%;max-width:400px;max-height:90vh;overflow-y:auto}
+.form{background:#1e1e1e;padding:22px;border-radius:20px;width:100%;max-width:440px;max-height:92vh;overflow-y:auto}
 .form input,.form select{width:100%;padding:12px;margin:6px 0;border-radius:12px;border:none;background:#2a2a2a;color:white}
 .form button{width:100%;padding:12px;border:none;border-radius:12px;font-weight:bold;margin-top:8px;cursor:pointer}
 .btn-save{background:#ff5e3a;color:white} .btn-close{background:#333;color:white}
@@ -44,12 +47,19 @@ h3{margin:18px 0 10px}
 .login-box button{width:100%;padding:13px;border:none;border-radius:12px;background:#ff5e3a;color:white;font-weight:bold;margin-top:10px;cursor:pointer}
 .barra-carrito{position:fixed;bottom:0;left:0;right:0;background:#1e1e1e;border-top:1px solid #333;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;z-index:50}
 .barra-carrito button{background:#ff5e3a;color:white;border:none;padding:12px 20px;border-radius:16px;font-weight:bold;cursor:pointer}
-.item-carrito{display:flex;justify-content:space-between;align-items:center;background:#2a2a2a;padding:12px;border-radius:12px;margin:8px 0}
+.item-carrito{display:flex;justify-content:space-between;align-items:center;background:#2a2a2a;padding:12px;border-radius:12px;margin:8px 0;gap:8px}
 .item-carrito .cant button{background:#444;color:white;border:none;width:28px;height:28px;border-radius:8px;font-weight:bold;cursor:pointer;margin:0 4px}
 .resumen{background:#2a2a2a;padding:14px;border-radius:12px;margin:10px 0;font-size:14px;line-height:1.8}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1e1e1e;border:1px solid #ff5e3a;padding:12px 20px;border-radius:20px;font-weight:bold;z-index:200;display:none;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:90%;text-align:center}
+.ticket{background:white;color:#111;padding:20px;border-radius:12px;font-family:monospace;font-size:13px;line-height:1.6}
+.ticket h2,.ticket h3{text-align:center;color:#111}
+.ticket hr{border:none;border-top:1px dashed #999;margin:10px 0}
+.venta-row{background:#2a2a2a;padding:12px;border-radius:12px;margin:8px 0;display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+@media print{body *{visibility:hidden}.ticket, .ticket *{visibility:visible}.ticket{position:fixed;top:0;left:0;right:0}}
 </style>
 </head>
 <body>
+<div id="toast"></div>
 <div id="loginScreen">
   <div class="login-box">
     <div class="biglogo">B</div>
@@ -62,7 +72,7 @@ h3{margin:18px 0 10px}
   </div>
 </div>
 <div id="tienda" style="display:none">
-<div class="header"><div class="logo-box"><div class="logo">B</div><div><h1>Bach<span>Store</span></h1><small id="nombreNegocio" style="color:#aaa"></small></div></div><div><button class="btn-add" onclick="abrir()">+ Agregar Producto</button> <button class="btn-out" onclick="salir()">Salir</button></div></div>
+<div class="header"><div class="logo-box"><div class="logo">B</div><div><h1>Bach<span>Store</span></h1><small id="nombreNegocio" style="color:#aaa"></small></div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn-ventas" onclick="abrirVentas()">📊 Mis Ventas</button><button class="btn-add" onclick="abrir()">+ Agregar Producto</button> <button class="btn-out" onclick="salir()">Salir</button></div></div>
 <div class="search"><input id="buscarInput" placeholder="🔍 Buscar productos..." oninput="aplicarFiltros()"></div>
 <div class="banner"><p>OFERTA DEL DÍA</p><h2>¡Hoy todo<br>con descuento!</h2><p>Envío rápido en tu zona</p><button onclick="verOfertas()">Ver Ofertas →</button></div>
 <h3>Categorías</h3>
@@ -78,10 +88,16 @@ h3{margin:18px 0 10px}
 
 <div id="modal" class="modal"><div class="form">
 <h2 id="tituloModal">Nuevo Producto ✨</h2>
-<input id="nombre" placeholder="Nombre: Ej. Coca Cola 500ml / Polo Oversize / iPhone 13">
+<input id="nombre" placeholder="Nombre: Ej. Coca Cola 500ml / Polo Oversize">
 <select id="categoria"></select>
+<label style="font-size:12px;color:#aaa">Tipo de IGV - Importante en la selva</label>
+<select id="tipoIgv">
+  <option value="gravado">✅ Gravado - 18% IGV (Gaseosa, ropa, celular)</option>
+  <option value="exonerado">🌿 Exonerado - 0% IGV (Selva / alimentos básicos)</option>
+  <option value="inafecto">📚 Inafecto - 0% IGV (Servicios, educación)</option>
+</select>
 <input id="compra" type="number" placeholder="Precio compra: 2.50">
-<input id="venta" type="number" placeholder="Precio venta: 4.00">
+<input id="venta" type="number" placeholder="Precio venta CON IGV incluido: 4.00">
 <input id="stock" type="number" placeholder="Stock: 100">
 <button class="btn-save" onclick="guardar()">Guardar ✅</button>
 <button class="btn-close" onclick="cerrar()">Cancelar</button>
@@ -91,6 +107,16 @@ h3{margin:18px 0 10px}
 <h2>🛒 Tu Carrito</h2>
 <div id="listaCarrito"></div>
 <div class="resumen" id="resumenCarrito"></div>
+<label style="font-size:13px;color:#aaa">🧾 Tipo de Comprobante</label>
+<select id="tipoComprobante" onchange="cambiarComprobante()">
+  <option value="ticket">🧾 Ticket / Nota de Venta - Rápido, sin DNI</option>
+  <option value="boleta">🧾 Boleta de Venta - Pide DNI</option>
+  <option value="factura">🧾 Factura - Pide RUC + Razón Social</option>
+</select>
+<div id="camposCliente" style="display:none">
+  <input id="clienteDoc" placeholder="DNI (8) o RUC (11)" maxlength="11" inputmode="numeric">
+  <input id="clienteNombre" placeholder="Nombre / Razón Social (solo Factura)" style="display:none">
+</div>
 <label style="font-size:13px;color:#aaa">Método de pago</label>
 <select id="metodoPago"><option value="Efectivo">💵 Efectivo</option><option value="Yape">📱 Yape</option><option value="Plin">📱 Plin</option><option value="Tarjeta">💳 Tarjeta</option><option value="Transferencia">🏦 Transferencia</option></select>
 <label style="font-size:13px;color:#aaa">¿Con cuánto paga el cliente?</label>
@@ -101,11 +127,29 @@ h3{margin:18px 0 10px}
 <button style="background:#3a1a1a;color:#ff8a8a" onclick="vaciarCarrito()">🗑️ Vaciar carrito</button>
 </div></div>
 
+<div id="modalVentas" class="modal"><div class="form">
+<h2>📊 Mis Ventas</h2>
+<p style="font-size:12px;color:#aaa">Toca una venta para ver su Ticket / Boleta / Factura</p>
+<div id="listaVentas"></div>
+<button class="btn-close" onclick="cerrarVentas()">Cerrar</button>
+</div></div>
+
+<div id="modalTicket" class="modal"><div class="form" style="background:#eee">
+<div class="ticket" id="contenidoTicket"></div>
+<button class="btn-save" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+<button class="btn-close" onclick="cerrarTicket()">Cerrar</button>
+</div></div>
+
 <script>
 let negocio = JSON.parse(localStorage.getItem('bachstore_negocio') || 'null');
 let catsGlobal=[]; let todosProductos=[]; let categoriaActual='Todos'; let editandoId=null;
 let carrito = JSON.parse(localStorage.getItem('bachstore_carrito') || '[]');
 
+function toast(msg){
+  let t=document.getElementById('toast');
+  t.innerText=msg; t.style.display='block';
+  setTimeout(()=>{ t.style.display='none'; }, 2200);
+}
 function mostrarTienda(){
   if(negocio){
     document.getElementById('loginScreen').style.display='none';
@@ -119,7 +163,7 @@ async function hacerLogin(){
   let password=document.getElementById('loginPass').value;
   let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})});
   let d=await r.json();
-  if(!d.ok) return alert(d.error || 'Error al entrar');
+  if(!d.ok) return toast(d.error || 'Error al entrar');
   negocio=d.negocio; localStorage.setItem('bachstore_negocio', JSON.stringify(negocio));
   mostrarTienda();
 }
@@ -146,7 +190,11 @@ function aplicarFiltros(){
   });
   let grid = document.getElementById('grid');
   if(filtrados.length===0) grid.innerHTML='<p style="grid-column:1/3;text-align:center;color:#888">No hay productos en esta categoría.<br>Agrega uno ✨</p>';
-  else grid.innerHTML=filtrados.map(p=>`<div class="card"><div class="img">🛍️</div><h4>${p.nombre}</h4><div style="font-size:12px;color:#aaa">${p.categoria||''} - Stock: ${p.stock}</div><div class="price">S/ ${p.precio_venta}</div><button onclick="agregarAlCarrito(${p.id})">Agregar +</button><button class="btn-edit" onclick="editarProducto(${p.id})">✏️ Editar</button><button class="btn-del" onclick="eliminarProducto(${p.id},'${p.nombre.replace(/'/g,"")}')">🗑️ Eliminar</button></div>`).join('');
+  else grid.innerHTML=filtrados.map(p=>{
+    let tipo = p.tipo_igv || 'gravado';
+    let tag = tipo==='gravado' ? '<span class="tag tag-gravado">Gravado 18%</span>' : tipo==='exonerado' ? '<span class="tag tag-exo">Exonerado 0%</span>' : '<span class="tag tag-ina">Inafecto 0%</span>';
+    return `<div class="card"><div class="img">🛍️</div><h4>${p.nombre}</h4><div style="font-size:12px;color:#aaa">${p.categoria||''} - Stock: ${p.stock}</div>${tag}<div class="price">S/ ${p.precio_venta}</div><button onclick="agregarAlCarrito(${p.id})">Agregar +</button><button class="btn-edit" onclick="editarProducto(${p.id})">✏️ Editar</button><button class="btn-del" onclick="eliminarProducto(${p.id},'${p.nombre.replace(/'/g,"")}')">🗑️ Eliminar</button></div>`;
+  }).join('');
 }
 function verOfertas(){
   categoriaActual='Todos';
@@ -157,20 +205,20 @@ function verOfertas(){
   document.getElementById('grid').scrollIntoView({behavior:'smooth'});
 }
 
-// ===== CARRITO - PARA TODO TIPO DE NEGOCIO =====
+// ===== CARRITO + COMPROBANTES =====
 function agregarAlCarrito(id){
   let p = todosProductos.find(x=>x.id===id);
   if(!p) return;
-  if(p.stock <= 0) return alert('Sin stock de '+p.nombre);
+  if(p.stock <= 0) return toast('Sin stock de '+p.nombre);
   let existe = carrito.find(x=>x.id===id);
   if(existe){
-    if(existe.cantidad + 1 > p.stock) return alert('Solo quedan '+p.stock+' en stock');
+    if(existe.cantidad + 1 > p.stock) return toast('Solo quedan '+p.stock+' en stock');
     existe.cantidad++;
   } else {
-    carrito.push({id:p.id, nombre:p.nombre, precio: Number(p.precio_venta), cantidad:1, stock:p.stock});
+    carrito.push({id:p.id, nombre:p.nombre, precio: Number(p.precio_venta), cantidad:1, stock:p.stock, tipo_igv: p.tipo_igv || 'gravado'});
   }
   guardarCarrito();
-  alert(p.nombre+' agregado al carrito ✅');
+  toast(p.nombre+' agregado ✅');
 }
 function guardarCarrito(){
   localStorage.setItem('bachstore_carrito', JSON.stringify(carrito));
@@ -185,92 +233,160 @@ function actualizarBarra(){
   document.getElementById('textoCarrito').innerText = '🛒 '+totalCant+' productos';
   document.getElementById('totalCarrito').innerText = 'S/ '+total.toFixed(2);
 }
-function abrirCarrito(){
-  renderCarrito();
-  document.getElementById('modalCarrito').style.display='flex';
-}
+function abrirCarrito(){ renderCarrito(); document.getElementById('modalCarrito').style.display='flex'; }
 function cerrarCarrito(){ document.getElementById('modalCarrito').style.display='none'; }
+function cambiarComprobante(){
+  let tipo = document.getElementById('tipoComprobante').value;
+  let campos = document.getElementById('camposCliente');
+  let nombre = document.getElementById('clienteNombre');
+  let doc = document.getElementById('clienteDoc');
+  if(tipo==='ticket'){ campos.style.display='none'; }
+  else {
+    campos.style.display='block';
+    if(tipo==='boleta'){ doc.placeholder='DNI del cliente - 8 dígitos'; nombre.style.display='none'; }
+    if(tipo==='factura'){ doc.placeholder='RUC - 11 dígitos'; nombre.style.display='block'; nombre.placeholder='Razón Social - Ej. Empresa S.A.C.'; }
+  }
+}
 function renderCarrito(){
   let div = document.getElementById('listaCarrito');
   if(carrito.length===0){ div.innerHTML='<p style="text-align:center;color:#aaa">Carrito vacío. Agrega un producto ✨</p>'; }
   else {
-    div.innerHTML = carrito.map((it, i)=>`<div class="item-carrito"><div><b>${it.nombre}</b><br><small>S/ ${it.precio.toFixed(2)} c/u - Stock: ${it.stock}</small></div><div class="cant"><button onclick="cambiarCant(${i},-1)">-</button><b>${it.cantidad}</b><button onclick="cambiarCant(${i},1)">+</button><button onclick="quitarItem(${i})" style="background:#3a1a1a;color:#ff8a8a;margin-left:6px">✕</button></div><b>S/ ${(it.precio*it.cantidad).toFixed(2)}</b></div>`).join('');
+    div.innerHTML = carrito.map((it, i)=>`<div class="item-carrito"><div><b>${it.nombre}</b><br><small>S/ ${it.precio.toFixed(2)} - ${it.tipo_igv==='gravado'?'Gravado 18%':it.tipo_igv==='exonerado'?'Exonerado 0%':'Inafecto 0%'}</small></div><div class="cant"><button onclick="cambiarCant(${i},-1)">-</button><b>${it.cantidad}</b><button onclick="cambiarCant(${i},1)">+</button><button onclick="quitarItem(${i})" style="background:#3a1a1a;color:#ff8a8a;margin-left:6px">✕</button></div><b>S/ ${(it.precio*it.cantidad).toFixed(2)}</b></div>`).join('');
   }
-  let totalConIGV = carrito.reduce((s,x)=>s+x.precio*x.cantidad,0);
-  let subtotal = totalConIGV / 1.18;
-  let igv = totalConIGV - subtotal;
-  document.getElementById('resumenCarrito').innerHTML = `Subtotal sin IGV: S/ ${subtotal.toFixed(2)}<br>IGV (18%): S/ ${igv.toFixed(2)}<br><b>Total a cobrar: S/ ${totalConIGV.toFixed(2)}</b>`;
+  let totales = calcularTotales();
+  document.getElementById('resumenCarrito').innerHTML = `Subtotal: S/ ${totales.subtotal.toFixed(2)}<br>IGV (solo Gravados): S/ ${totales.igv.toFixed(2)}<br><b>Total a cobrar: S/ ${totales.total.toFixed(2)}</b><br><small style="color:#aaa">Exonerado / Inafecto no paga IGV 🌿</small>`;
   calcularVuelto();
+}
+function calcularTotales(){
+  let sub=0, igv=0, total=0;
+  carrito.forEach(it=>{
+    let precio = it.precio * it.cantidad;
+    total += precio;
+    if((it.tipo_igv||'gravado')==='gravado'){ let s = precio/1.18; sub+=s; igv+=(precio-s); }
+    else { sub+=precio; }
+  });
+  return {subtotal:sub, igv, total};
 }
 function cambiarCant(i, delta){
   let it = carrito[i];
   it.cantidad += delta;
   if(it.cantidad<=0) carrito.splice(i,1);
-  if(it.cantidad > it.stock){ it.cantidad = it.stock; alert('Solo hay '+it.stock+' en stock'); }
+  if(it.cantidad > it.stock){ it.cantidad = it.stock; toast('Solo hay '+it.stock+' en stock'); }
   guardarCarrito(); renderCarrito();
 }
 function quitarItem(i){ carrito.splice(i,1); guardarCarrito(); renderCarrito(); }
 function vaciarCarrito(){ carrito=[]; guardarCarrito(); renderCarrito(); }
 function calcularVuelto(){
-  let total = carrito.reduce((s,x)=>s+x.precio*x.cantidad,0);
+  let total = calcularTotales().total;
   let recibido = Number(document.getElementById('montoRecibido').value || 0);
   let el = document.getElementById('vueltoTexto');
   if(!recibido){ el.innerText=''; return; }
-  if(recibido < total){ el.innerText = '⚠️ Falta S/ '+(total-recibido).toFixed(2)+' para completar'; el.style.color='#ff8a8a'; }
+  if(recibido < total){ el.innerText = '⚠️ Falta S/ '+(total-recibido).toFixed(2); el.style.color='#ff8a8a'; }
   else { el.innerText = '💵 Vuelto: S/ '+(recibido-total).toFixed(2); el.style.color='#7dff8a'; }
 }
 async function confirmarVenta(){
-  if(carrito.length===0) return alert('Carrito vacío');
-  let total = carrito.reduce((s,x)=>s+x.precio*x.cantidad,0);
+  if(carrito.length===0) return toast('Carrito vacío');
+  let totales = calcularTotales();
   let recibido = Number(document.getElementById('montoRecibido').value || 0);
   let metodo = document.getElementById('metodoPago').value;
-  if(metodo==='Efectivo' && recibido < total) return alert('El cliente debe pagar al menos S/ '+total.toFixed(2));
-  if(metodo!=='Efectivo' && !recibido) recibido = total;
+  let tipoComprobante = document.getElementById('tipoComprobante').value;
+  let clienteDoc = document.getElementById('clienteDoc').value.trim();
+  let clienteNombre = document.getElementById('clienteNombre').value.trim();
+  if(tipoComprobante==='boleta' && clienteDoc.length!==8) return toast('Boleta necesita DNI de 8 dígitos');
+  if(tipoComprobante==='factura' && clienteDoc.length!==11) return toast('Factura necesita RUC de 11 dígitos');
+  if(tipoComprobante==='factura' && !clienteNombre) return toast('Factura necesita Razón Social');
+  if(metodo==='Efectivo' && recibido < totales.total) return toast('El cliente debe pagar al menos S/ '+totales.total.toFixed(2));
+  if(metodo!=='Efectivo' && !recibido) recibido = totales.total;
   let items = carrito.map(it=>({producto_id: it.id, cantidad: it.cantidad, precio_unitario: it.precio}));
-  let r = await fetch('/api/ventas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items, metodo_pago: metodo, monto_recibido: recibido, negocio_id: negocio.id})});
+  let r = await fetch('/api/ventas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items, metodo_pago: metodo, monto_recibido: recibido, negocio_id: negocio.id, tipo_comprobante: tipoComprobante, cliente_doc: clienteDoc, cliente_nombre: clienteNombre})});
   let d = await r.json().catch(()=>({}));
-  if(!r.ok) return alert(d.error || 'No se pudo vender');
-  alert('¡Venta exitosa! ✅\nVenta #'+d.venta_id+'\nTotal: S/ '+Number(d.total).toFixed(2)+'\nVuelto: S/ '+Number(d.vuelto||0).toFixed(2));
-  carrito=[]; guardarCarrito(); document.getElementById('montoRecibido').value='';
-  cerrarCarrito(); cargar();
+  if(!r.ok) return toast(d.error || 'No se pudo vender');
+  carrito=[]; guardarCarrito(); document.getElementById('montoRecibido').value=''; document.getElementById('clienteDoc').value=''; document.getElementById('clienteNombre').value='';
+  cerrarCarrito();
+  mostrarTicket(d.venta_id);
+  cargar();
 }
+
+// ===== TICKET / BOLETA / FACTURA BONITO =====
+async function mostrarTicket(venta_id){
+  let r = await fetch('/api/ventas/'+venta_id);
+  let d = await r.json();
+  let v = d.venta, items = d.items;
+  let titulo = v.tipo_comprobante==='factura' ? 'FACTURA' : v.tipo_comprobante==='boleta' ? 'BOLETA DE VENTA' : 'TICKET / NOTA DE VENTA';
+  let clienteLinea = '';
+  if(v.tipo_comprobante==='boleta') clienteLinea = `DNI: ${v.cliente_doc}<br>`;
+  if(v.tipo_comprobante==='factura') clienteLinea = `RUC: ${v.cliente_doc}<br>Razón Social: ${v.cliente_nombre}<br>`;
+  let filas = items.map(it=>`${it.nombre}<br>${it.cantidad} x S/ ${Number(it.precio_unitario).toFixed(2)} = S/ ${Number(it.subtotal).toFixed(2)}<br>`).join('');
+  document.getElementById('contenidoTicket').innerHTML = `
+    <h2>${negocio.nombre_negocio}</h2>
+    <h3>${titulo}</h3>
+    <p style="text-align:center">N° ${String(v.id).padStart(6,'0')} - ${new Date(v.fecha).toLocaleString('es-PE')}</p>
+    ${clienteLinea}
+    <p>Método: ${v.metodo_pago}<br>Vendedor: ${negocio.dueno}</p>
+    <hr>${filas}<hr>
+    Subtotal: S/ ${Number(v.subtotal).toFixed(2)}<br>
+    IGV (solo Gravados): S/ ${Number(v.igv).toFixed(2)}<br>
+    <b>TOTAL: S/ ${Number(v.total).toFixed(2)}</b><br>
+    Pagó con: S/ ${Number(v.monto_recibido).toFixed(2)}<br>
+    Vuelto: S/ ${Number(v.vuelto).toFixed(2)}
+    <hr><p style="text-align:center">¡Gracias por su compra! 🌿<br>BachStore - Sistema para todo tipo de negocio</p>
+  `;
+  document.getElementById('modalTicket').style.display='flex';
+}
+function cerrarTicket(){ document.getElementById('modalTicket').style.display='none'; }
+
+// ===== HISTORIAL DE VENTAS =====
+async function abrirVentas(){
+  document.getElementById('modalVentas').style.display='flex';
+  let r = await fetch('/api/ventas?negocio_id='+negocio.id);
+  let ventas = await r.json();
+  let div = document.getElementById('listaVentas');
+  if(!ventas.length) div.innerHTML='<p style="text-align:center;color:#aaa">Aún no hay ventas.<br>Haz tu primera venta ✨</p>';
+  else div.innerHTML = ventas.map(v=>{
+    let icono = v.tipo_comprobante==='factura' ? '🧾 FACTURA' : v.tipo_comprobante==='boleta' ? '🧾 BOLETA' : '🧾 TICKET';
+    return `<div class="venta-row" onclick="cerrarVentas(); mostrarTicket(${v.id})"><div><b>${icono} #${v.id}</b><br><small>${new Date(v.fecha).toLocaleString('es-PE')} - ${v.metodo_pago} ${v.cliente_doc ? ' - '+v.cliente_doc : ''}</small></div><b style="color:#ffb347">S/ ${Number(v.total).toFixed(2)}</b></div>`;
+  }).join('');
+}
+function cerrarVentas(){ document.getElementById('modalVentas').style.display='none'; }
 
 function abrir(){
   editandoId=null;
   document.getElementById('tituloModal').innerText='Nuevo Producto ✨';
   document.getElementById('nombre').value=''; document.getElementById('compra').value=''; document.getElementById('venta').value=''; document.getElementById('stock').value='';
+  document.getElementById('tipoIgv').value='gravado';
   document.getElementById('modal').style.display='flex'
 }
 function cerrar(){document.getElementById('modal').style.display='none'}
 function editarProducto(id){
   let p = todosProductos.find(x=>x.id===id);
-  if(!p) return alert('No se encontró el producto');
+  if(!p) return toast('No se encontró el producto');
   editandoId=id;
   document.getElementById('tituloModal').innerText='Editar Producto ✏️';
   document.getElementById('nombre').value=p.nombre;
   document.getElementById('compra').value=p.precio_compra;
   document.getElementById('venta').value=p.precio_venta;
   document.getElementById('stock').value=p.stock;
+  document.getElementById('tipoIgv').value = p.tipo_igv || 'gravado';
   let catObj = catsGlobal.find(c=>c.nombre===p.categoria);
   if(catObj) document.getElementById('categoria').value=catObj.id;
   document.getElementById('modal').style.display='flex';
 }
 async function eliminarProducto(id, nombre){
-  if(!confirm('¿Seguro que quieres eliminar "'+nombre+'"? Esta acción no se puede deshacer.')) return;
+  if(!confirm('¿Seguro que quieres eliminar "'+nombre+'"?')) return;
   let r = await fetch('/api/productos/'+id+'?negocio_id='+negocio.id, {method:'DELETE'});
   let d = await r.json().catch(()=>({}));
-  if(!r.ok) return alert(d.error || 'No se pudo eliminar.');
-  alert('Producto eliminado 🗑️'); cargar();
+  if(!r.ok) return toast(d.error || 'No se pudo eliminar.');
+  toast('Producto eliminado 🗑️'); cargar();
 }
 async function guardar(){
-  let body={nombre:document.getElementById('nombre').value,categoria_id:document.getElementById('categoria').value,precio_compra:document.getElementById('compra').value,precio_venta:document.getElementById('venta').value,stock:document.getElementById('stock').value,stock_minimo:5,negocio_id:negocio.id};
-  if(!body.nombre||!body.precio_venta) return alert('Falta nombre y precio');
+  let body={nombre:document.getElementById('nombre').value,categoria_id:document.getElementById('categoria').value,precio_compra:document.getElementById('compra').value,precio_venta:document.getElementById('venta').value,stock:document.getElementById('stock').value,stock_minimo:5,negocio_id:negocio.id, tipo_igv: document.getElementById('tipoIgv').value};
+  if(!body.nombre||!body.precio_venta) return toast('Falta nombre y precio');
   let url = editandoId ? '/api/productos/'+editandoId : '/api/productos';
   let method = editandoId ? 'PUT' : 'POST';
   let r = await fetch(url,{method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
   let d = await r.json().catch(()=>({}));
-  if(!r.ok) return alert(d.error || 'No se pudo guardar.');
-  alert(editandoId ? 'Producto actualizado ✅' : 'Producto creado ✅'); cerrar(); cargar();
+  if(!r.ok) return toast(d.error || 'No se pudo guardar.');
+  toast(editandoId ? 'Producto actualizado ✅' : 'Producto creado ✅'); cerrar(); cargar();
 }
 mostrarTienda();
 </script>

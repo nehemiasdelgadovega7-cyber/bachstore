@@ -29,10 +29,8 @@ app.get('/', (req, res) => {
 app.get('/api/categorias', async (req,res)=>{
   try{
     const negocio_id = req.query.negocio_id || 1;
-    // Si el negocio ya tiene sus categorías, muestra solo las suyas
     const [propias] = await pool.query("SELECT * FROM categorias WHERE negocio_id=?", [negocio_id]);
     if(propias.length > 0) return res.json(propias);
-    // Si es negocio viejo sin categorías propias, muestra las generales
     const [rows]=await pool.query("SELECT * FROM categorias WHERE negocio_id IS NULL");
     res.json(rows);
   }catch(e){res.status(500).json({error:e.message})}
@@ -67,18 +65,18 @@ app.get('/api/productos', async (req, res) => {
 });
 
 app.post('/api/productos', async (req, res) => {
-  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id } = req.body;
+  const { codigo_barras, nombre, descripcion, categoria_id, proveedor_id, precio_compra, precio_venta, stock, stock_minimo, negocio_id, tipo_igv } = req.body;
   try {
-    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id) VALUES (?,?,?,?,?,?,?,?,?,1,?)`, [codigo_barras, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1]);
+    const [r] = await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv) VALUES (?,?,?,?,?,?,?,?,?,1,?,?)`, [codigo_barras, nombre, descripcion || null, categoria_id, proveedor_id || null, precio_compra, precio_venta, stock, stock_minimo, negocio_id || 1, tipo_igv || 'gravado']);
     res.json({ id: r.insertId, mensaje: 'Producto creado' });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
-// CORREGIDO: Ahora verifica que el producto sea de TU negocio
+// CORREGIDO: Ahora verifica que el producto sea de TU negocio + tipo_igv
 app.put('/api/productos/:id', async (req,res)=>{
   try{
-    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id} = req.body;
-    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id,req.params.id, negocio_id]);
+    const {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, negocio_id, tipo_igv} = req.body;
+    const [r] = await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,tipo_igv=? WHERE id=? AND negocio_id=?",[nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id, tipo_igv || 'gravado', req.params.id, negocio_id]);
     if(r.affectedRows===0) return res.status(404).json({error:'No puedes editar un producto que no es tuyo'});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
@@ -104,32 +102,71 @@ app.post('/api/productos/:id/ajuste', async (req,res)=>{
   }catch(e){res.status(500).json({error:e.message})}
 });
 
+// ===== VENTAS CON COMPROBANTES + IGV GRAVADO / EXONERADO / INAFECTO - CORREGIDO =====
 app.post('/api/ventas', async (req, res) => {
-  const { cliente_id, usuario_id, items, descuento = 0, metodo_pago, monto_recibido, negocio_id } = req.body;
+  const { cliente_id, usuario_id, items, descuento = 0, metodo_pago, monto_recibido, negocio_id, tipo_comprobante='ticket', cliente_doc='', cliente_nombre='' } = req.body;
+  if(!items || items.length===0) return res.status(400).json({error:'Carrito vacío'});
+  if(!negocio_id) return res.status(400).json({error:'Falta negocio_id'});
+
+  // Validar comprobante ANTES de cobrar - como SUNAT
+  if(tipo_comprobante==='boleta' && (!cliente_doc || cliente_doc.length!==8)) return res.status(400).json({error:'Boleta necesita DNI de 8 dígitos'});
+  if(tipo_comprobante==='factura' && (!cliente_doc || cliente_doc.length!==11)) return res.status(400).json({error:'Factura necesita RUC de 11 dígitos'});
+  if(tipo_comprobante==='factura' && !cliente_nombre) return res.status(400).json({error:'Factura necesita Razón Social'});
+
   const conn = await pool.getConnection();
   try {
     await conn.beginTransaction();
-    let subtotalSinIGV = 0;
+    let subtotalTotal = 0, igvTotal = 0, totalConIGV = 0;
+
     for (const it of items) {
       const [prod] = await conn.query(`SELECT * FROM productos WHERE id=? AND negocio_id=? FOR UPDATE`, [it.producto_id, negocio_id]);
       if (!prod[0] || prod[0].stock < it.cantidad) throw new Error(`Stock insuficiente: ${prod[0]?.nombre || it.producto_id}`);
-      subtotalSinIGV += it.cantidad * it.precio_unitario;
+      
+      let precio = Number(it.precio_unitario);
+      let tipo = prod[0].tipo_igv || 'gravado';
+      let subUnit, igvUnit;
+      if(tipo==='gravado'){ subUnit = precio / 1.18; igvUnit = precio - subUnit; }
+      else { subUnit = precio; igvUnit = 0; } // exonerado e inafecto NO pagan IGV - selva
+
+      subtotalTotal += subUnit * it.cantidad;
+      igvTotal += igvUnit * it.cantidad;
+      totalConIGV += precio * it.cantidad;
     }
-    const subtotal = subtotalSinIGV / 1.18;
-    const igv = subtotalSinIGV - subtotal;
-    const total = subtotalSinIGV - descuento;
-    const vuelto = monto_recibido ? monto_recibido - total : 0;
-    const [venta] = await conn.query(`INSERT INTO ventas (cliente_id, usuario_id, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto, negocio_id) VALUES (?,?,?,?,?,?,?,?,?,?)`, [cliente_id || null, usuario_id || 1, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto, negocio_id || 1]);
+
+    const total = totalConIGV - Number(descuento||0);
+    const vuelto = monto_recibido ? Number(monto_recibido) - total : 0;
+
+    const [venta] = await conn.query(`INSERT INTO ventas (cliente_id, usuario_id, subtotal, igv, descuento, total, metodo_pago, monto_recibido, vuelto, negocio_id, tipo_comprobante, cliente_doc, cliente_nombre) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`, [cliente_id || null, usuario_id || 1, subtotalTotal, igvTotal, descuento, total, metodo_pago || 'Efectivo', monto_recibido || total, vuelto, negocio_id || 1, tipo_comprobante, cliente_doc || null, cliente_nombre || null]);
+
     for (const it of items) {
       await conn.query(`INSERT INTO detalle_ventas (venta_id, producto_id, cantidad, precio_unitario, subtotal) VALUES (?,?,?,?,?)`, [venta.insertId, it.producto_id, it.cantidad, it.precio_unitario, it.cantidad * it.precio_unitario]);
       await conn.query(`UPDATE productos SET stock = stock - ? WHERE id=?`, [it.cantidad, it.producto_id]);
     }
     await conn.commit();
-    res.json({ venta_id: venta.insertId, total, vuelto, mensaje: 'Venta registrada y stock descontado ✅' });
+    res.json({ venta_id: venta.insertId, total, subtotal: subtotalTotal, igv: igvTotal, vuelto, tipo_comprobante, mensaje: 'Venta registrada y stock descontado ✅' });
   } catch (e) {
     await conn.rollback();
     res.status(400).json({ error: e.message });
   } finally { conn.release(); }
+});
+
+// VER TODAS LAS VENTAS DE MI NEGOCIO - PARA HISTORIAL
+app.get('/api/ventas', async (req,res)=>{
+  try{
+    const negocio_id = req.query.negocio_id || 1;
+    const [rows] = await pool.query('SELECT * FROM ventas WHERE negocio_id=? ORDER BY fecha DESC LIMIT 100', [negocio_id]);
+    res.json(rows);
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+// VER UNA VENTA CON SUS PRODUCTOS - PARA IMPRIMIR TICKET / BOLETA / FACTURA
+app.get('/api/ventas/:id', async (req,res)=>{
+  try{
+    const [v] = await pool.query('SELECT * FROM ventas WHERE id=?', [req.params.id]);
+    if(v.length===0) return res.status(404).json({error:'Venta no encontrada'});
+    const [items] = await pool.query('SELECT dv.*, p.nombre FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id WHERE dv.venta_id=?', [req.params.id]);
+    res.json({venta:v[0], items});
+  }catch(e){ res.status(500).json({error:e.message}); }
 });
 
 // ===== LOGIN REAL CON NEGOCIOS - PARA ALQUILAR =====
@@ -149,7 +186,6 @@ app.post('/api/negocios', async (req, res) => {
   try {
     const [r] = await pool.query("INSERT INTO negocios (nombre_negocio, dueno, email, password, telefono, tipo_negocio) VALUES (?,?,?,?,?,?)", [nombre_negocio, dueno, email, password, telefono || null, tipo_negocio || 'general']);
     const negocio_id = r.insertId;
-    // Categorías por defecto según el tipo de negocio - ESTO ES LO DIFERENTE
     const plantillas = {
       bodega: ['Bebidas','Snacks','Lácteos','Abarrotes','Limpieza'],
       ropa: ['Polos','Pantalones','Casacas','Zapatillas','Accesorios'],
