@@ -108,7 +108,6 @@ app.post('/api/ventas', async (req, res) => {
   if(!items || items.length===0) return res.status(400).json({error:'Carrito vacío'});
   if(!negocio_id) return res.status(400).json({error:'Falta negocio_id'});
 
-  // Validar comprobante ANTES de cobrar - como SUNAT
   if(tipo_comprobante==='boleta' && (!cliente_doc || cliente_doc.length!==8)) return res.status(400).json({error:'Boleta necesita DNI de 8 dígitos'});
   if(tipo_comprobante==='factura' && (!cliente_doc || cliente_doc.length!==11)) return res.status(400).json({error:'Factura necesita RUC de 11 dígitos'});
   if(tipo_comprobante==='factura' && !cliente_nombre) return res.status(400).json({error:'Factura necesita Razón Social'});
@@ -126,7 +125,7 @@ app.post('/api/ventas', async (req, res) => {
       let tipo = prod[0].tipo_igv || 'gravado';
       let subUnit, igvUnit;
       if(tipo==='gravado'){ subUnit = precio / 1.18; igvUnit = precio - subUnit; }
-      else { subUnit = precio; igvUnit = 0; } // exonerado e inafecto NO pagan IGV - selva
+      else { subUnit = precio; igvUnit = 0; }
 
       subtotalTotal += subUnit * it.cantidad;
       igvTotal += igvUnit * it.cantidad;
@@ -166,6 +165,33 @@ app.get('/api/ventas/:id', async (req,res)=>{
     if(v.length===0) return res.status(404).json({error:'Venta no encontrada'});
     const [items] = await pool.query('SELECT dv.*, p.nombre FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id WHERE dv.venta_id=?', [req.params.id]);
     res.json({venta:v[0], items});
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+// ===== CLIENTES GUARDADOS - PASO 5 =====
+app.get('/api/clientes', async (req,res)=>{
+  try{
+    const negocio_id = req.query.negocio_id || 1;
+    const [rows] = await pool.query("SELECT * FROM clientes WHERE negocio_id=? ORDER BY nombre", [negocio_id]);
+    res.json(rows);
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+app.post('/api/clientes', async (req,res)=>{
+  try{
+    const { nombre, doc, tipo_doc, telefono, negocio_id } = req.body;
+    if(!nombre || !doc || !negocio_id) return res.status(400).json({error:'Falta nombre, doc y negocio_id'});
+    const [r] = await pool.query("INSERT INTO clientes (nombre, doc, tipo_doc, telefono, negocio_id) VALUES (?,?,?,?,?)", [nombre, doc, tipo_doc || 'DNI', telefono || null, negocio_id]);
+    res.json({id: r.insertId, mensaje:'Cliente guardado ✅'});
+  }catch(e){ res.status(500).json({error:e.message}); }
+});
+
+app.delete('/api/clientes/:id', async (req,res)=>{
+  try{
+    const negocio_id = req.query.negocio_id;
+    const [r] = await pool.query("DELETE FROM clientes WHERE id=? AND negocio_id=?", [req.params.id, negocio_id]);
+    if(r.affectedRows===0) return res.status(404).json({error:'No se encontró'});
+    res.json({ok:true});
   }catch(e){ res.status(500).json({error:e.message}); }
 });
 
