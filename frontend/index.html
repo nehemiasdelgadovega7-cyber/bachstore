@@ -1,177 +1,366 @@
-</script>
+<!DOCTYPE html>
+<html lang="es"><head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BachStore</title><meta name="theme-color" content="#4C1D95">
+<meta name="mobile-web-app-capable" content="yes">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<script>let deferredPrompt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e})</script>
 <style>
-*{margin:0;padding:0;box-sizing:border-box;font-family:Arial,sans-serif}
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial}
 body{background:#F4F3FB;padding:16px;padding-bottom:100px}
-body.modo-cajero .solo-admin{display:none!important}
-.header{background:linear-gradient(135deg,#7C3AED,#4C1D95);padding:20px;border-radius:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;color:white}
+body.cajero .admin{display:none!important}
+.header{background:linear-gradient(135deg,#7C3AED,#4C1D95);padding:20px;border-radius:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;color:#fff}
 .logo{width:52px;height:52px;background:#FFD700;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#2E1065}
-.header h1 span{color:#FFD700}
-.saludo{font-size:22px;font-weight:800;margin:20px 0 2px}.saludo span{color:#7C3AED}
-button{cursor:pointer}
-.btn{border:none;padding:11px 14px;border-radius:20px;font-weight:800}
-.search{margin:16px 0;background:white;padding:12px;border-radius:16px;display:flex;gap:8px}
+.btn{border:none;padding:11px 14px;border-radius:20px;font-weight:800;cursor:pointer}
+.search{margin:16px 0;background:#fff;padding:12px;border-radius:16px;display:flex;gap:8px}
 .search input{flex:1;border:none;outline:none;font-size:15px}
-.search button{background:#7C3AED;color:white;border:none;padding:10px 14px;border-radius:12px;font-weight:bold}
-.banner{background:#FFD700;padding:20px;border-radius:22px}
+.search button{background:#7C3AED;color:#fff;border:none;padding:10px;border-radius:12px;font-weight:bold}
 .cats{display:flex;gap:8px;overflow-x:auto;margin:10px 0}
-.cat{background:white;padding:10px 18px;border-radius:20px;white-space:nowrap;border:1px solid #ddd;font-weight:600}
-.cat.active{background:#7C3AED;color:white}
+.cat{background:#fff;padding:10px 18px;border-radius:20px;white-space:nowrap;border:1px solid #ddd;font-weight:600;cursor:pointer}
+.cat.active{background:#7C3AED;color:#fff}
 .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-.card{background:white;padding:12px;border-radius:20px;text-align:center}
+.card{background:#fff;padding:12px;border-radius:20px;text-align:center}
 .card .img{height:110px;background:#F6F4FF;border-radius:14px;display:flex;align-items:center;justify-content:center;overflow:hidden;font-size:44px}
 .card .img img{width:100%;height:100%;object-fit:cover}
-.card button{width:100%;margin-top:8px;border:none;padding:11px;border-radius:12px;font-weight:bold}
+.card button{width:100%;margin-top:8px;border:none;padding:11px;border-radius:12px;font-weight:bold;cursor:pointer}
 .price{color:#7C3AED;font-weight:900;font-size:20px}
 .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:16px;z-index:99}
-.form{background:white;padding:22px;border-radius:22px;width:100%;max-width:460px;max-height:92vh;overflow-y:auto}
+.form{background:#fff;padding:22px;border-radius:22px;width:100%;max-width:460px;max-height:92vh;overflow-y:auto}
 .form input,.form select{width:100%;padding:12px;margin:6px 0;border-radius:12px;border:1px solid #ddd;font-size:15px}
-.form button{width:100%;padding:12px;border:none;border-radius:12px;font-weight:bold;margin-top:8px}
+.form button{width:100%;padding:12px;border:none;border-radius:12px;font-weight:bold;margin-top:8px;cursor:pointer}
 .form label{font-size:12px;font-weight:700;color:#7C3AED;display:block;margin-top:10px}
-.btn-save{background:#7C3AED;color:white}.btn-close{background:#eee}
+.save{background:#7C3AED;color:#fff}.close{background:#eee}
 #loginScreen{position:fixed;inset:0;background:linear-gradient(180deg,#2E1065,#111);display:flex;align-items:center;justify-content:center;padding:20px;z-index:100;overflow-y:auto}
-.login-box{background:white;padding:28px;border-radius:28px;width:100%;max-width:390px;text-align:center}
-.biglogo{width:72px;height:72px;margin:0 auto 10px;background:#FFD700;border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;color:#2E1065}
-.login-box input,.login-box select{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #ddd}
-.login-box button{width:100%;padding:13px;border:none;border-radius:12px;background:#7C3AED;color:white;font-weight:bold;margin-top:10px}
-.barra{position:fixed;bottom:0;left:0;right:0;background:white;border-top:2px solid #FFD700;padding:14px;display:flex;justify-content:space-between;z-index:50}
-.barra button{background:#7C3AED;color:white;border:none;padding:13px 20px;border-radius:16px;font-weight:bold}
-.item{display:flex;justify-content:space-between;background:#F9FAFB;padding:12px;border-radius:12px;margin:8px 0}
-#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#111;color:#FFD700;padding:12px 20px;border-radius:20px;font-weight:bold;z-index:200;display:none;text-align:center}
-.ticket{background:white;padding:20px;font-family:monospace;line-height:1.6;text-align:center}
-.dash{background:white;padding:16px;border-radius:20px;text-align:center}
-#reader{width:100%;min-height:200px;background:#111;border-radius:16px;overflow:hidden}#reader video{width:100%!important}
-.qr-box{background:#742284;color:white;padding:18px;border-radius:20px;text-align:center}
-.qr-box img{width:230px;height:230px;object-fit:contain;background:white;padding:10px;border-radius:16px}
+.login{background:#fff;padding:28px;border-radius:28px;width:100%;max-width:390px;text-align:center}
+.big{width:72px;height:72px;margin:0 auto 10px;background:#FFD700;border-radius:22px;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;color:#2E1065}
+.login input,.login select{width:100%;padding:13px;margin:6px 0;border-radius:12px;border:1px solid #ddd}
+.login button{width:100%;padding:13px;border:none;border-radius:12px;background:#7C3AED;color:#fff;font-weight:bold;margin-top:10px;cursor:pointer}
+.barra{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:2px solid #FFD700;padding:14px;display:flex;justify-content:space-between;z-index:50}
+.barra button{background:#7C3AED;color:#fff;border:none;padding:13px 20px;border-radius:16px;font-weight:bold}
+.item{display:flex;justify-content:space-between;background:#F9FAFB;padding:12px;border-radius:12px;margin:8px 0;align-items:center}
+#toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#111;color:#FFD700;padding:12px 20px;border-radius:20px;font-weight:bold;z-index:400;display:none;text-align:center}
+.dash{background:#fff;padding:16px;border-radius:20px;text-align:center}
+#reader{width:100%;min-height:200px;background:#111;border-radius:16px;overflow:hidden}
+#reader video{width:100%!important}
+.qr{background:#742284;color:#fff;padding:18px;border-radius:20px;text-align:center}
+.qr img{width:230px;height:230px;object-fit:contain;background:#fff;padding:10px;border-radius:16px}
 .card2{padding:14px;border-radius:16px;margin:10px 0;border:1px solid #ddd;background:#FFF7ED}
 .card2 button{width:auto!important;padding:9px 12px!important;margin-right:4px}
-</style>
-</head>
-<body>
+.ticket{background:#fff;padding:20px;font-family:monospace;text-align:center;line-height:1.6}
+</style></head><body>
 <div id="toast"></div>
 <div id="loginScreen">
-<div class="login-box" id="cajaLogin"><div class="biglogo">B</div><h1>Bach<span style="color:#7C3AED">Store</span></h1><input id="loginEmail" placeholder="Correo"><input id="loginPass" type="password" placeholder="Contraseña"><button onclick="hacerLogin()">Entrar →</button><button style="background:#111;color:#FFD700" onclick="cajaLogin.style.display='none';cajaRegistro.style.display='block'">✨ Regístrate gratis</button><p style="font-size:12px;color:#999">admin@bachstore.com / BachStore2026*</p></div>
-<div class="login-box" id="cajaRegistro" style="display:none"><div class="biglogo">✨</div><h1>Tu Negocio</h1><input id="regNombre" placeholder="Nombre negocio"><input id="regDueno" placeholder="Tu nombre"><input id="regEmail" placeholder="Correo"><input id="regPass" type="password" placeholder="Contraseña"><input id="regTelefono" placeholder="Celular"><select id="regTipo"><option value="bodega">Bodega</option><option value="ropa">Ropa</option><option value="celulares">Celulares</option><option value="comida">Comida</option><option value="general">Otro</option></select><input id="regYapeNumero" placeholder="Yape número"><input id="regYapeNombre" placeholder="Yape nombre"><input type="file" accept="image/*" onchange="preQR(event,'reg')"><div id="previewQRReg"></div><button onclick="registrar()">Crear mi Negocio</button><button style="background:#111;color:#FFD700" onclick="cajaRegistro.style.display='none';cajaLogin.style.display='block'">Ya tengo cuenta</button></div>
+<div class="login" id="cajaLogin"><div class="big">B</div><h1>Bach<span style="color:#7C3AED">Store</span> ✨</h1>
+<input id="loginEmail" placeholder="Correo"><input id="loginPass" type="password" placeholder="Contraseña">
+<button onclick="hacerLogin()">Entrar →</button>
+<button style="background:#111;color:#FFD700" onclick="cajaLogin.style.display='none';cajaRegistro.style.display='block'">✨ Regístrate gratis</button>
+<p style="font-size:12px;color:#999;margin-top:10px">admin@bachstore.com / BachStore2026*</p></div>
+<div class="login" id="cajaRegistro" style="display:none"><div class="big">✨</div><h1>Tu Negocio</h1>
+<input id="regNombre" placeholder="Nombre negocio"><input id="regDueno" placeholder="Tu nombre">
+<input id="regEmail" placeholder="Correo"><input id="regPass" type="password" placeholder="Contraseña">
+<input id="regTelefono" placeholder="Celular">
+<select id="regTipo"><option value="bodega">Bodega</option><option value="ropa">Ropa</option><option value="celulares">Celulares</option><option value="comida">Comida</option><option value="general">Otro</option></select>
+<input id="regYapeNumero" placeholder="Yape número"><input id="regYapeNombre" placeholder="Yape nombre">
+<input type="file" accept="image/*" onchange="preQR(event,'reg')"><div id="previewQRReg"></div>
+<button onclick="registrar()">Crear mi Negocio</button>
+<button style="background:#111;color:#FFD700" onclick="cajaRegistro.style.display='none';cajaLogin.style.display='block'">Ya tengo cuenta</button></div>
 </div>
-
 <div id="tienda" style="display:none">
-<div class="header"><div style="display:flex;gap:12px;align-items:center"><div class="logo">B</div><h1>Bach<span>Store</span> ✨</h1></div>
+<div class="header"><div style="display:flex;gap:12px;align-items:center"><div class="logo">B</div><h1>Bach<span style="color:#FFD700">Store</span> ✨</h1></div>
 <div style="display:flex;gap:6px;flex-wrap:wrap">
-<button class="btn" style="background:#111;color:#FFD700" onclick="instalarApp()">📱 Instalar App</button>
+<button class="btn" style="background:#111;color:#FFD700" onclick="instalarApp()">📱 App</button>
 <button class="btn" id="btnAlquiler" style="background:#FFD700;display:none" onclick="abrirAlquiler()">👑 Alquiler</button>
-<button class="btn" style="background:#111;color:#FFD700" onclick="cambiarModo()">👤 Cajero</button>
-<button class="btn solo-admin" style="background:#742284;color:white" onclick="abrirYape()">💚 Mi Yape</button>
-<button class="btn" style="background:#FF7A00;color:white" onclick="abrirFiados()">📒 Fiados <span id="badgeFiados"></span></button>
-<button class="btn solo-admin" style="background:#1E7A3A;color:white" onclick="abrirEntrada()">📦 Entrada</button>
-<button class="btn solo-admin" style="background:white" onclick="abrirClientes()">👥 Clientes</button>
-<button class="btn solo-admin" style="background:white" onclick="abrirVentas()">📊 Ventas</button>
-<button class="btn solo-admin" style="background:#FFD700" onclick="abrir()">+ Producto</button>
-<button class="btn" style="background:white" onclick="salir()">Salir</button>
+<button class="btn" style="background:#111;color:#FFD700" onclick="document.body.classList.toggle('cajero');aplicarFiltros()">👤 Cajero</button>
+<button class="btn admin" style="background:#742284;color:#fff" onclick="abrirYape()">💚 Mi Yape</button>
+<button class="btn" style="background:#FF7A00;color:#fff" onclick="abrirFiados()">📒 Fiados <span id="badgeFiados"></span></button>
+<button class="btn admin" style="background:#1E7A3A;color:#fff" onclick="abrirEntrada()">📦 Entrada</button>
+<button class="btn admin" style="background:#fff" onclick="abrirClientes()">👥 Clientes</button>
+<button class="btn admin" style="background:#fff" onclick="abrirVentas()">📊 Ventas</button>
+<button class="btn admin" style="background:#FFD700" onclick="abrirProducto()">+ Producto</button>
+<button class="btn" style="background:#fff" onclick="salir()">Salir</button>
 </div></div>
-<div class="saludo">Hola, <span id="saludoNegocio"></span> 👋</div><div id="saludoSub" style="color:#777"></div>
+<h2 style="margin-top:18px">Hola, <span id="saludoNegocio" style="color:#7C3AED"></span> 👋</h2>
 <div class="search"><input id="buscarInput" placeholder="🔍 Buscar..." oninput="aplicarFiltros()"><button onclick="abrirScanner('venta')">📷 Escanear</button></div>
-<div class="banner solo-admin"><h2>¡Hoy todo con descuento!</h2></div>
+<div class="admin" style="background:#FFD700;padding:18px;border-radius:20px"><h2>¡Hoy todo con descuento!</h2></div>
 <h3 style="margin-top:16px">Categorías</h3><div class="cats" id="cats"></div>
-<div class="solo-admin" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+<div class="admin" style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
 <div class="dash">VENTAS HOY<div id="dashHoy" style="font-size:22px;font-weight:900;color:#7C3AED">S/ 0</div><div id="dashHoyCant"></div></div>
 <div class="dash">VENTAS MES<div id="dashMes" style="font-size:22px;font-weight:900">S/ 0</div><div id="dashMesCant"></div></div>
 <div class="dash">⚠️ STOCK BAJO<div id="dashBajo" style="font-size:22px;font-weight:900;color:red">0</div></div>
-<div class="dash">📒 ME DEBEN<div id="dashFiado" style="font-size:22px;font-weight:900;color:#FF7A00">S/ 0</div><div id="dashFiadoCant"></div></div>
+<div class="dash">📒 ME DEBEN<div id="dashFiado" style="font-size:22px;font-weight:900;color:#FF7A00">S/ 0</div></div>
 </div>
-<div style="display:flex;gap:8px;margin:12px 0"><button onclick="verTodos()" style="flex:1;background:#FFD700;border:none;padding:12px;border-radius:14px;font-weight:800">👀 TODOS</button><button onclick="soloStockBajo=true;aplicarFiltros()" style="flex:1;background:#FFF0F0;color:red;border:none;padding:12px;border-radius:14px;font-weight:800">⚠️ Stock Bajo</button></div>
+<div style="display:flex;gap:8px;margin:12px 0">
+<button onclick="verTodos()" style="flex:1;background:#FFD700;border:none;padding:12px;border-radius:14px;font-weight:800">👀 TODOS</button>
+<button onclick="soloStockBajo=true;aplicarFiltros()" style="flex:1;background:#FFF0F0;color:red;border:none;padding:12px;border-radius:14px;font-weight:800">⚠️ Stock Bajo</button></div>
 <h3>Productos <span id="contadorProductos"></span></h3><div class="grid" id="grid"></div>
 </div>
 <div class="barra" id="barraCarrito" style="display:none"><div><b id="textoCarrito"></b><br><span id="totalCarrito"></span></div><button onclick="abrirCarrito()">Carrito →</button></div>
-
-<div id="modalAlquiler" class="modal"><div class="form"><h2>👑 Panel para Alquilar</h2><div id="resumenAlquiler" style="background:#2E1065;color:#FFD700;padding:16px;border-radius:16px;text-align:center;font-weight:bold"></div>
-<label>Nombre del negocio</label><input id="alqNombre" placeholder="Ej. Bodega María">
+<div id="modalAlquiler" class="modal"><div class="form"><h2>👑 Panel para Alquilar</h2>
+<div id="resumenAlquiler" style="background:#2E1065;color:#FFD700;padding:16px;border-radius:16px;text-align:center;font-weight:bold"></div>
+<label>Nombre del negocio</label><input id="alqNombre" placeholder="Bodega María">
 <label>Correo con el que entra</label><input id="alqEmail" placeholder="maria@gmail.com">
 <label>Celular WhatsApp</label><input id="alqTelefono" placeholder="9XX XXX XXX">
 <label>Plan mensual S/</label><input id="alqPlan" type="number" value="30">
 <label>Vence el</label><input id="alqVence" type="date">
 <button onclick="guardarAlquiler()" style="background:#FFD700">👑 Agregar negocio</button>
-<h3 style="margin-top:16px">Mis negocios alquilados</h3><div id="listaAlquiler"></div>
-<button class="btn-close" onclick="modalAlquiler.style.display='none'">Cerrar</button></div></div>
+<h3 style="margin-top:16px">Mis negocios</h3><div id="listaAlquiler"></div>
+<button class="close" onclick="modalAlquiler.style.display='none'">Cerrar</button></div></div>
 
-<div id="modalEntrada" class="modal"><div class="form"><h2>📦 Entrada</h2><button onclick="abrirScanner('entrada')" style="background:#111;color:#FFD700">📷 ESCANEAR</button><select id="entradaProducto" onchange="mostrarStockEntrada()"></select><div id="entradaStockActual" style="text-align:center;font-weight:bold;color:green"></div><input id="entradaCantidad" type="number" placeholder="Cuántos llegaron" oninput="mostrarStockEntrada()"><input id="entradaCompra" type="number" placeholder="Precio compra nuevo"><input id="entradaProveedor" placeholder="Proveedor"><button onclick="guardarEntrada()" style="background:#1E7A3A;color:white">Sumar al Stock</button><div id="listaEntradas"></div><button class="btn-close" onclick="modalEntrada.style.display='none'">Cerrar</button></div></div>
-<div id="modalFiados" class="modal"><div class="form"><h2>📒 Fiados</h2><div id="totalFiados" style="text-align:center;font-weight:900;color:#FF7A00"></div><input id="fiadoNombre" placeholder="Cliente"><input id="fiadoTelefono" placeholder="Celular"><input id="fiadoMonto" type="number" placeholder="Monto"><input id="fiadoDetalle" placeholder="Qué llevó"><button onclick="guardarFiadoManual()" style="background:#FF7A00;color:white">Anotar</button><div id="listaFiados"></div><button class="btn-close" onclick="modalFiados.style.display='none'">Cerrar</button></div></div>
-<div id="modalYape" class="modal"><div class="form"><h2>💚 Mi Yape</h2><input id="yapeNumero" placeholder="Número"><input id="yapeNombre" placeholder="Nombre"><input type="file" accept="image/*" onchange="preQR(event,'mi')"><div id="previewQR" style="text-align:center"></div><button onclick="guardarYape()" style="background:#742284;color:white">Guardar</button><button class="btn-close" onclick="modalYape.style.display='none'">Cerrar</button></div></div>
-<div id="modalScanner" class="modal" style="z-index:120"><div class="form"><h2>📷 Escanear</h2><div id="reader"></div><input id="codigoManual" placeholder="Código manual"><button class="btn-save" onclick="procesarCodigo(codigoManual.value)">Buscar</button><button class="btn-close" onclick="cerrarScanner()">Cerrar</button></div></div>
-<div id="modal" class="modal"><div class="form"><h2>Producto</h2><input id="nombre" placeholder="Nombre"><select id="categoria"></select><select id="tipoIgv"><option value="gravado">Gravado 18%</option><option value="exonerado">Exonerado</option><option value="inafecto">Inafecto</option></select><input id="imagenUrl" placeholder="Link foto"><input type="file" accept="image/*" onchange="preFoto(event)"><div id="previewFoto"></div><input id="codigoBarras" placeholder="Código"><button onclick="abrirScanner('producto')" style="background:#111;color:#FFD700">📷 ESCANEAR CÓDIGO</button><input id="compra" type="number" placeholder="Compra"><input id="venta" type="number" placeholder="Venta"><input id="stock" type="number" placeholder="Stock"><button class="btn-save" onclick="guardar()">Guardar</button><button class="btn-close" onclick="modal.style.display='none'">Cancelar</button></div></div>
-<div id="modalClientes" class="modal"><div class="form"><h2>👥 Clientes</h2><input id="cliNombre" placeholder="Nombre"><input id="cliDoc" placeholder="DNI/RUC"><input id="cliTelefono" placeholder="Celular"><button class="btn-save" onclick="guardarCliente()">Guardar</button><div id="listaClientes"></div><button class="btn-close" onclick="modalClientes.style.display='none'">Cerrar</button></div></div>
-<div id="modalCarrito" class="modal"><div class="form"><h2>🛒 Carrito</h2><div id="listaCarrito"></div><div id="resumenCarrito"></div><select id="tipoComprobante" onchange="camposCliente.style.display=this.value==='ticket'?'none':'block';clienteNombre.style.display=this.value==='factura'?'block':'none'"><option value="ticket">Ticket</option><option value="boleta">Boleta</option><option value="factura">Factura</option></select><div id="camposCliente" style="display:none"><select id="selectCliente" onchange="elegirCliente()"></select><input id="clienteDoc" placeholder="DNI/RUC"><input id="clienteNombre" placeholder="Razón Social" style="display:none"></div><select id="metodoPago" onchange="mostrarQR()"><option>Efectivo</option><option>Yape</option><option>Plin</option><option>Fiado</option><option>Tarjeta</option></select><div id="qrPago" style="display:none"></div><div id="camposFiado" style="display:none"><input id="fiadoVentaNombre" placeholder="Nombre fiado"><input id="fiadoVentaTelefono" placeholder="Celular"></div><input id="montoRecibido" type="number" placeholder="Con cuánto paga"><button class="btn-save" id="btnConfirmar" onclick="confirmarVenta()">Confirmar Venta</button><button class="btn-close" onclick="modalCarrito.style.display='none'">Seguir</button></div></div>
-<div id="modalVentas" class="modal"><div class="form"><h2>📊 Ventas</h2><input id="filtroDesde" type="date" onchange="filtrarVentas()"><input id="filtroHasta" type="date" onchange="filtrarVentas()"><div id="totalFiltrado"></div><div id="listaVentas"></div><button class="btn-close" onclick="modalVentas.style.display='none'">Cerrar</button></div></div>
-<div id="modalTicket" class="modal"><div class="form"><div class="ticket" id="contenidoTicket"></div><button class="btn-save" onclick="window.print()">Imprimir</button><button class="btn-close" onclick="modalTicket.style.display='none'">Volver</button></div></div>
-<div id="modalInstalar" class="modal"><div class="form" style="text-align:center"><div class="biglogo">B</div><h2>📱 Instalar BachStore</h2><p style="line-height:1.8;text-align:left"><b>Android Chrome:</b><br>1. Toca ⋮ arriba a la derecha<br>2. <b>Instalar aplicación</b> o <b>Añadir a pantalla principal</b><br>3. Instalar<br><br><b>iPhone Safari:</b><br>1. Toca Compartir ⬆️<br>2. <b>Añadir a pantalla de inicio</b></p><button class="btn-close" onclick="modalInstalar.style.display='none'">Entendido</button></div></div>
+<div id="modalEntrada" class="modal"><div class="form"><h2>📦 Entrada de Mercadería</h2>
+<button onclick="abrirScanner('entrada')" style="background:#111;color:#FFD700">📷 ESCANEAR</button>
+<select id="entradaProducto" onchange="mostrarStockEntrada()"></select>
+<div id="entradaStockActual" style="text-align:center;font-weight:bold;color:green"></div>
+<input id="entradaCantidad" type="number" placeholder="Cuántos llegaron" oninput="mostrarStockEntrada()">
+<input id="entradaCompra" type="number" placeholder="Precio compra nuevo">
+<input id="entradaProveedor" placeholder="Proveedor">
+<button onclick="guardarEntrada()" style="background:#1E7A3A;color:#fff">Sumar al Stock</button>
+<div id="listaEntradas"></div>
+<button class="close" onclick="modalEntrada.style.display='none'">Cerrar</button></div></div>
 
-<script>
-let negocio=JSON.parse(localStorage.getItem('bachstore_negocio')||'null'),catsGlobal=[],todosProductos=[],categoriaActual='Todos',editandoId=null,carrito=JSON.parse(localStorage.getItem('bachstore_carrito')||'[]'),clientesGlobal=[],ventasGlobal=[],fotoTemp='',scanner=null,modoCajero=false,soloStockBajo=false,scannerDestino='venta',escaneando=false,qrTemp='',qrRegTemp='';
-const DUENO='admin@bachstore.com';
+<div id="modalFiados" class="modal"><div class="form"><h2>📒 Fiados</h2>
+<div id="totalFiados" style="text-align:center;font-weight:900;color:#FF7A00"></div>
+<input id="fiadoNombre" placeholder="Cliente"><input id="fiadoTelefono" placeholder="Celular">
+<input id="fiadoMonto" type="number" placeholder="Monto"><input id="fiadoDetalle" placeholder="Qué llevó">
+<button onclick="guardarFiadoManual()" style="background:#FF7A00;color:#fff">Anotar Fiado</button>
+<div id="listaFiados"></div>
+<button class="close" onclick="modalFiados.style.display='none'">Cerrar</button></div></div>
+
+<div id="modalYape" class="modal"><div class="form"><h2>💚 Mi Yape / Plin</h2>
+<input id="yapeNumero" placeholder="Número"><input id="yapeNombre" placeholder="Nombre en Yape">
+<input type="file" accept="image/*" onchange="preQR(event,'mi')"><div id="previewQR" style="text-align:center"></div>
+<button onclick="guardarYape()" style="background:#742284;color:#fff">Guardar mi Yape</button>
+<button class="close" onclick="modalYape.style.display='none'">Cerrar</button></div></div>
+
+<div id="modalScanner" class="modal" style="z-index:120"><div class="form"><h2>📷 Escanear</h2>
+<div id="reader"></div><input id="codigoManual" placeholder="Código manual">
+<button class="save" onclick="procesarCodigo(codigoManual.value)">Buscar</button>
+<button class="close" onclick="cerrarScanner()">Cerrar cámara</button></div></div>
+
+<div id="modalProducto" class="modal"><div class="form"><h2>Producto</h2>
+<input id="nombre" placeholder="Nombre"><select id="categoria"></select>
+<select id="tipoIgv"><option value="gravado">Gravado 18%</option><option value="exonerado">Exonerado</option><option value="inafecto">Inafecto</option></select>
+<input id="imagenUrl" placeholder="Link foto">
+<input type="file" accept="image/*" onchange="preFoto(event)">
+<input id="codigoBarras" placeholder="Código de barras">
+<button onclick="abrirScanner('producto')" style="background:#111;color:#FFD700">📷 ESCANEAR CÓDIGO</button>
+<input id="compra" type="number" placeholder="Precio compra">
+<input id="venta" type="number" placeholder="Precio venta">
+<input id="stock" type="number" placeholder="Stock">
+<button class="save" onclick="guardarProducto()">Guardar</button>
+<button class="close" onclick="modalProducto.style.display='none'">Cancelar</button></div></div>
+
+<div id="modalClientes" class="modal"><div class="form"><h2>👥 Clientes</h2>
+<input id="cliNombre" placeholder="Nombre"><input id="cliDoc" placeholder="DNI / RUC">
+<input id="cliTelefono" placeholder="Celular">
+<button class="save" onclick="guardarCliente()">Guardar Cliente</button>
+<div id="listaClientes"></div>
+<button class="close" onclick="modalClientes.style.display='none'">Cerrar</button></div></div>
+
+<div id="modalCarrito" class="modal"><div class="form"><h2>🛒 Carrito</h2>
+<div id="listaCarrito"></div><div id="resumenCarrito" style="font-weight:bold"></div>
+<select id="tipoComprobante" onchange="camposCliente.style.display=this.value=='ticket'?'none':'block';clienteNombre.style.display=this.value=='factura'?'block':'none'">
+<option value="ticket">Ticket</option><option value="boleta">Boleta DNI</option><option value="factura">Factura RUC</option></select>
+<div id="camposCliente" style="display:none">
+<select id="selectCliente" onchange="elegirCliente()"></select>
+<input id="clienteDoc" placeholder="DNI / RUC">
+<input id="clienteNombre" placeholder="Razón Social" style="display:none"></div>
+<label>Método de pago</label>
+<select id="metodoPago" onchange="mostrarQR()">
+<option>Efectivo</option><option>Yape</option><option>Plin</option><option>Fiado</option><option>Tarjeta</option></select>
+<div id="qrPago" style="display:none"></div>
+<div id="camposFiado" style="display:none">
+<input id="fiadoVentaNombre" placeholder="Nombre de quien se fía">
+<input id="fiadoVentaTelefono" placeholder="Celular"></div>
+<input id="montoRecibido" type="number" placeholder="Con cuánto paga">
+<button class="save" onclick="confirmarVenta()">✅ Confirmar Venta</button>
+<button class="close" onclick="modalCarrito.style.display='none'">Seguir vendiendo</button>
+<button style="background:#FFF0F0;color:red" onclick="carrito=[];guardarCarrito();renderCarrito()">Vaciar</button>
+</div></div>
+
+<div id="modalVentas" class="modal"><div class="form"><h2>📊 Mis Ventas</h2>
+<input id="filtroDesde" type="date" onchange="filtrarVentas()">
+<input id="filtroHasta" type="date" onchange="filtrarVentas()">
+<div id="totalFiltrado" style="font-weight:bold;text-align:center"></div>
+<div id="listaVentas"></div>
+<button class="close" onclick="modalVentas.style.display='none'">Cerrar</button></div></div>
+
+<div id="modalTicket" class="modal"><div class="form">
+<div class="ticket" id="contenidoTicket"></div>
+<button class="save" onclick="window.print()">🖨️ Imprimir</button>
+<button style="background:#25D366;color:#fff" onclick="window.open('https://wa.me/?text=Gracias por tu compra','_blank')">💚 WhatsApp</button>
+<button class="close" onclick="modalTicket.style.display='none'">Volver</button></div></div>
+
+<div id="modalInstalar" class="modal"><div class="form" style="text-align:center">
+<div class="big">B</div><h2>📱 Instalar BachStore</h2>
+<p style="text-align:left;line-height:1.8"><b>Android Chrome:</b><br>1. Toca ⋮ arriba<br>2. Instalar aplicación<br>3. Instalar<br><br>
+<b>iPhone Safari:</b><br>1. Compartir ⬆️<br>2. Añadir a pantalla de inicio</p>
+<button class="close" onclick="modalInstalar.style.display='none'">Entendido</button></div></div><script>
+let negocio=JSON.parse(localStorage.getItem('bachstore_negocio')||'null');
+let catsGlobal=[],todosProductos=[],categoriaActual='Todos',editandoId=null;
+let carrito=JSON.parse(localStorage.getItem('bachstore_carrito')||'[]');
+let clientesGlobal=[],ventasGlobal=[],fotoTemp='',scanner=null;
+let soloStockBajo=false,scannerDestino='venta',escaneando=false,qrTemp='',qrRegTemp='';
+const DUENO='admin@bachstore.com',DUENO_YAPE='929164800';
+const DUENO_NOMBRE='Nehemias Delgado Vega',PLAN_PRECIO=30;
 function toast(m){let t=document.getElementById('toast');t.innerText=m;t.style.display='block';setTimeout(()=>t.style.display='none',3000)}
-async function instalarApp(){if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null}else modalInstalar.style.display='block'}
-function esDueno(){return negocio&&(negocio.email||'').toLowerCase()===DUENO}
+function esDueno(){return negocio&&(negocio.email||'').toLowerCase()==DUENO}
+async function instalarApp(){if(deferredPrompt){deferredPrompt.prompt();await deferredPrompt.userChoice;deferredPrompt=null}else modalInstalar.style.display='flex'}
 function obtenerAlquiler(){try{return JSON.parse(localStorage.getItem('bachstore_alquiler')||'[]')}catch(e){return[]}}
 function guardarAlquileres(a){localStorage.setItem('bachstore_alquiler',JSON.stringify(a))}
 function diasRestantes(v){return Math.ceil((new Date(v+'T23:59:59')-new Date())/86400000)}
+function fechaBonita(f){let p=f.split('-');return p[2]+'-'+p[1]+'-'+p[0]}
 function abrirAlquiler(){let f=new Date();f.setDate(f.getDate()+30);alqVence.value=f.toISOString().slice(0,10);renderAlquiler();modalAlquiler.style.display='flex'}
-function renderAlquiler(){let a=obtenerAlquiler();let ingreso=a.filter(x=>!x.bloqueado).reduce((s,x)=>s+Number(x.plan||0),0);resumenAlquiler.innerHTML=`👑 ${a.length} negocios<br>💰 Te pagan S/ ${ingreso.toFixed(2)} al mes`;listaAlquiler.innerHTML=a.length?a.map(x=>{let d=diasRestantes(x.vence);let estado=x.bloqueado?'🚫 BLOQUEADO':d<0?'🔴 VENCIDO hace '+Math.abs(d)+' días':d<=5?'🟡 Vence en '+d+' días':'🟢 Al día, vence en '+d+' días';return `<div class="card2"><b>${x.nombre}</b><span style="float:right;font-weight:900">S/ ${Number(x.plan).toFixed(2)}</span><br><small>${x.email}<br>${x.telefono||''}<br>Vence: ${x.vence}<br><b>${estado}</b></small><br><button onclick="renovarAlquiler(${x.id})" style="background:#1E7A3A;color:white">🔄 Pagó +30 días</button><button onclick="cobrarAlquiler(${x.id})" style="background:#25D366;color:white">💚 Cobrar</button><button onclick="bloquearAlquiler(${x.id})" style="background:${x.bloqueado?'#7C3AED':'#C00'};color:white">${x.bloqueado?'✅ Desbloquear':'🚫 Bloquear'}</button><button onclick="eliminarAlquiler(${x.id})" style="background:#eee">🗑️</button></div>`}).join(''):'<p style="text-align:center;color:#aaa">Aún no alquilas a nadie. Agrega el primero 👑</p>'}
-function guardarAlquiler(){if(!alqNombre.value||!alqEmail.value)return toast('Nombre y correo');let a=obtenerAlquiler();a.unshift({id:Date.now(),nombre:alqNombre.value.trim(),email:alqEmail.value.trim().toLowerCase(),telefono:alqTelefono.value.trim(),plan:Number(alqPlan.value||30),vence:alqVence.value,bloqueado:false});guardarAlquileres(a);alqNombre.value=alqEmail.value=alqTelefono.value='';renderAlquiler();toast('👑 Negocio agregado')}
-function renovarAlquiler(id){let a=obtenerAlquiler(),x=a.find(v=>v.id===id);let base=new Date(x.vence);if(base<new Date())base=new Date();base.setDate(base.getDate()+30);x.vence=base.toISOString().slice(0,10);x.bloqueado=false;guardarAlquileres(a);renderAlquiler();toast('✅ Renovado hasta '+x.vence)}
-function bloquearAlquiler(id){let a=obtenerAlquiler(),x=a.find(v=>v.id===id);x.bloqueado=!x.bloqueado;guardarAlquileres(a);renderAlquiler()}
-function eliminarAlquiler(id){if(confirm('¿Eliminar?')){guardarAlquileres(obtenerAlquiler().filter(x=>x.id!==id));renderAlquiler()}}
-function cobrarAlquiler(id){let x=obtenerAlquiler().find(v=>v.id===id),tel=(x.telefono||'').replace(/\D/g,'');let texto=encodeURIComponent('Hola 👋 Soy de BachStore. Tu plan de S/ '+Number(x.plan).toFixed(2)+' vence el '+x.vence+'. ¿Me lo yapeas para seguir usando tu tienda? ¡Gracias!');window.open((tel?'https://wa.me/51'+tel:'https://wa.me/')+'?text='+texto,'_blank')}
+function renderAlquiler(){let a=obtenerAlquiler();
+resumenAlquiler.innerHTML='👑 '+a.length+' negocios<br>💰 S/ '+a.filter(x=>!x.bloqueado).reduce((s,x)=>s+Number(x.plan||0),0).toFixed(2)+' al mes';
+listaAlquiler.innerHTML=a.length?a.map(x=>{let d=diasRestantes(x.vence);
+let e=x.bloqueado?'🚫 BLOQUEADO':d<0?'🔴 VENCIDO':d<=7?'🟡 Vence en '+d+' días':'🟢 Al día, '+d+' días';
+return `<div class="card2"><b>${x.nombre}</b><span style="float:right;font-weight:900">S/ ${Number(x.plan).toFixed(2)}</span><br><small>${x.email}<br>Vence ${fechaBonita(x.vence)}<br><b>${e}</b></small><br>
+<button onclick="renovarAlquiler(${x.id})" style="background:#1E7A3A;color:#fff">🔄 Pagó +30</button>
+<button onclick="cobrarAlquiler(${x.id})" style="background:#25D366;color:#fff">💚 Cobrar</button>
+<button onclick="bloquearAlquiler(${x.id})" style="background:red;color:#fff">${x.bloqueado?'✅ Desbloquear':'🚫 Bloquear'}</button>
+<button onclick="if(confirm('¿Eliminar?')){guardarAlquileres(obtenerAlquiler().filter(v=>v.id!=${x.id}));renderAlquiler()}">🗑️</button></div>`}).join(''):'<p style="text-align:center;color:#aaa">Agrega tu primer negocio 👑</p>'}
+function guardarAlquiler(){if(!alqNombre.value||!alqEmail.value)return toast('Nombre y correo');
+let a=obtenerAlquiler();a.unshift({id:Date.now(),nombre:alqNombre.value,email:alqEmail.value.trim().toLowerCase(),telefono:alqTelefono.value,plan:Number(alqPlan.value||30),vence:alqVence.value,bloqueado:false});
+guardarAlquileres(a);alqNombre.value=alqEmail.value=alqTelefono.value='';renderAlquiler();toast('👑 Agregado')}
+function renovarAlquiler(id){let a=obtenerAlquiler(),x=a.find(v=>v.id==id);let b=new Date(x.vence);if(b<new Date())b=new Date();b.setDate(b.getDate()+30);x.vence=b.toISOString().slice(0,10);x.bloqueado=false;guardarAlquileres(a);renderAlquiler()}
+function bloquearAlquiler(id){let a=obtenerAlquiler(),x=a.find(v=>v.id==id);x.bloqueado=!x.bloqueado;guardarAlquileres(a);renderAlquiler()}
+function cobrarAlquiler(id){let x=obtenerAlquiler().find(v=>v.id==id);
+window.open('https://wa.me/51'+(x.telefono||'').replace(/\D/g,'')+'?text='+encodeURIComponent('Hola, tu plan BachStore de S/ '+x.plan+' vence el '+fechaBonita(x.vence)+'. ¿Me lo yapeas?'),'_blank')}
+function obtenerPlan(){if(!negocio||esDueno())return null;
+let correo=(negocio.email||'').toLowerCase();
+let alq=obtenerAlquiler().find(x=>x.email==correo);
+if(alq)return{vence:alq.vence,plan:Number(alq.plan||30),bloqueado:!!alq.bloqueado};
+let clave='bachstore_plan_'+correo,plan=JSON.parse(localStorage.getItem(clave)||'null');
+if(!plan){let f=new Date();f.setDate(f.getDate()+30);plan={vence:f.toISOString().slice(0,10),plan:30,bloqueado:false};localStorage.setItem(clave,JSON.stringify(plan))}
+return plan}
+function verificarPlan(){let plan=obtenerPlan();if(!plan)return;
+let dias=diasRestantes(plan.vence),vencido=dias<0||plan.bloqueado;
+let aviso=document.createElement('div');
+aviso.style.cssText='position:fixed;left:12px;right:12px;bottom:86px;z-index:90;padding:16px;border-radius:18px;font-weight:bold;box-shadow:0 8px 24px rgba(0,0,0,.25);'+(vencido?'background:#C00;color:#fff':dias<=7?'background:#FFD700':'background:#fff;border:2px solid #FFD700');
+aviso.innerHTML=`🔔 Tienes una factura por pagar<br>Plan BachStore: S/ ${Number(plan.plan).toFixed(2)}<br>Vence el: ${fechaBonita(plan.vence)}<br>${vencido?'🔴 Vencido':dias==0?'🟡 Vence HOY':'Te quedan '+dias+' días'}<br><button onclick="pagarPlan()" style="margin-top:10px;background:#742284;color:#fff;border:none;padding:12px;border-radius:14px;font-weight:bold;width:100%">💚 Pagar Yape a ${DUENO_NOMBRE}</button>`;
+document.body.appendChild(aviso);
+if(vencido){let b=document.createElement('div');
+b.style.cssText='position:fixed;inset:0;background:linear-gradient(180deg,#2E1065,#111);z-index:300;display:flex;align-items:center;justify-content:center;padding:20px';
+b.innerHTML=`<div style="background:#fff;padding:28px;border-radius:28px;max-width:390px;width:100%;text-align:center"><div style="font-size:54px">🔒</div><h2>Tu plan venció</h2><p style="line-height:1.8">Factura BachStore<br><b style="font-size:26px">S/ ${Number(plan.plan).toFixed(2)}</b><br>Venció el ${fechaBonita(plan.vence)}<br>Yapea a:<br><b>${DUENO_NOMBRE}</b><br><b style="font-size:24px;color:#742284">${DUENO_YAPE}</b></p><button onclick="navigator.clipboard.writeText('${DUENO_YAPE}');alert('Copiado ✅')" style="width:100%;padding:13px;border:none;border-radius:12px;background:#742284;color:#fff;font-weight:bold">📋 Copiar Yape</button><button onclick="pagarPlan()" style="width:100%;padding:13px;border:none;border-radius:12px;background:#25D366;color:#fff;font-weight:bold;margin-top:8px">💚 Ya pagué</button><button onclick="salir()" style="width:100%;padding:13px;border:none;border-radius:12px;background:#eee;margin-top:8px">Salir</button></div>`;
+document.body.appendChild(b)}}
+function pagarPlan(){window.open('https://wa.me/51'+DUENO_YAPE+'?text='+encodeURIComponent('Hola, te yapeé S/ 30 de mi plan BachStore. Mi negocio es '+negocio.nombre_negocio),'_blank')}
 function claveYape(){return 'bachstore_yape_'+negocio.id}
 function obtenerYape(){try{return JSON.parse(localStorage.getItem(claveYape())||'null')}catch(e){return null}}
-function obtenerFiados(){try{return JSON.parse(localStorage.getItem('bachstore_fiados_'+negocio.id)||'[]')}catch(e){return[]}}
-function guardarFiados(f){localStorage.setItem('bachstore_fiados_'+negocio.id,JSON.stringify(f));actualizarFiados()}
+function obtenerFiados(){try{return JSON.parse(localStorage.getItem('fiados_'+negocio.id)||'[]')}catch(e){return[]}}
+function guardarFiados(f){localStorage.setItem('fiados_'+negocio.id,JSON.stringify(f));actualizarFiados()}
 function saldo(f){return Number(f.monto)-Number(f.pagado||0)}
 function actualizarFiados(){if(!negocio)return;let f=obtenerFiados().filter(x=>saldo(x)>0);badgeFiados.innerText=f.length?'('+f.length+')':'';dashFiado.innerText='S/ '+f.reduce((s,x)=>s+saldo(x),0).toFixed(2)}
 function abrirFiados(){renderFiados();modalFiados.style.display='flex'}
-function renderFiados(){let a=obtenerFiados().filter(x=>saldo(x)>0);totalFiados.innerText='Te deben S/ '+a.reduce((s,x)=>s+saldo(x),0).toFixed(2);listaFiados.innerHTML=a.map(x=>`<div class="card2"><b>${x.nombre}</b> <b style="float:right;color:red">S/ ${saldo(x).toFixed(2)}</b><br><small>${x.detalle||''}</small><br><button onclick="abonar(${x.id})" style="background:green;color:white">Abonar</button><button onclick="cobrarFiado(${x.id})" style="background:#25D366;color:white">WhatsApp</button></div>`).join('')||'Nadie debe 🎉'}
-function guardarFiadoManual(){let f=obtenerFiados();f.unshift({id:Date.now(),nombre:fiadoNombre.value,telefono:fiadoTelefono.value,monto:Number(fiadoMonto.value),pagado:0,detalle:fiadoDetalle.value});guardarFiados(f);renderFiados()}
-function abonar(id){let f=obtenerFiados(),x=f.find(v=>v.id===id),m=prompt('Debe S/ '+saldo(x).toFixed(2),saldo(x));if(m){x.pagado=Number(x.pagado||0)+Math.min(Number(m),saldo(x));guardarFiados(f);renderFiados()}}
-function cobrarFiado(id){let x=obtenerFiados().find(v=>v.id===id);window.open('https://wa.me/51'+(x.telefono||'').replace(/\D/g,'')+'?text='+encodeURIComponent('Hola '+x.nombre+', debes S/ '+saldo(x).toFixed(2)),'_blank')}
-function preQR(e,d){let r=new FileReader();r.onload=ev=>{if(d==='reg'){qrRegTemp=ev.target.result;previewQRReg.innerHTML=`<img src="${qrRegTemp}" style="width:140px">`}else{qrTemp=ev.target.result;previewQR.innerHTML=`<img src="${qrTemp}" style="width:190px">`}};r.readAsDataURL(e.target.files[0])}
+function renderFiados(){let a=obtenerFiados().filter(x=>saldo(x)>0);
+totalFiados.innerText='Te deben S/ '+a.reduce((s,x)=>s+saldo(x),0).toFixed(2);
+listaFiados.innerHTML=a.map(x=>`<div class="card2"><b>${x.nombre}</b><b style="float:right;color:red">S/ ${saldo(x).toFixed(2)}</b><br><small>${x.detalle||''}</small><br><button onclick="abonar(${x.id})" style="background:green;color:#fff">Abonar</button><button onclick="window.open('https://wa.me/51${(x.telefono||'').replace(/\D/g,'')}?text=Hola, debes S/ ${saldo(x).toFixed(2)}','_blank')" style="background:#25D366;color:#fff">WhatsApp</button></div>`).join('')||'Nadie debe 🎉'}
+function guardarFiadoManual(){if(!fiadoNombre.value||!fiadoMonto.value)return toast('Nombre y monto');
+let f=obtenerFiados();f.unshift({id:Date.now(),nombre:fiadoNombre.value,telefono:fiadoTelefono.value,monto:Number(fiadoMonto.value),pagado:0,detalle:fiadoDetalle.value});
+guardarFiados(f);renderFiados()}
+function abonar(id){let f=obtenerFiados(),x=f.find(v=>v.id==id),m=prompt('Debe S/ '+saldo(x).toFixed(2),saldo(x));if(m){x.pagado=Number(x.pagado||0)+Math.min(Number(m),saldo(x));guardarFiados(f);renderFiados()}}
+function preQR(e,d){let r=new FileReader();r.onload=ev=>{if(d=='reg'){qrRegTemp=ev.target.result;previewQRReg.innerHTML=`<img src="${qrRegTemp}" style="width:140px">`}else{qrTemp=ev.target.result;previewQR.innerHTML=`<img src="${qrTemp}" style="width:190px">`}};r.readAsDataURL(e.target.files[0])}
 function abrirYape(){let y=obtenerYape()||{};yapeNumero.value=y.numero||'';yapeNombre.value=y.nombre||'';qrTemp=y.qr||'';previewQR.innerHTML=qrTemp?`<img src="${qrTemp}" style="width:190px">`:'';modalYape.style.display='flex'}
 function guardarYape(){localStorage.setItem(claveYape(),JSON.stringify({numero:yapeNumero.value,nombre:yapeNombre.value,qr:qrTemp}));modalYape.style.display='none';toast('💚 Guardado')}
-function mostrarQR(){let m=metodoPago.value;camposFiado.style.display=m==='Fiado'?'block':'none';if(m!=='Yape'&&m!=='Plin'){qrPago.style.display='none';return}let y=obtenerYape();qrPago.style.display='block';qrPago.innerHTML=y?`<div class="qr-box">💚 ${m}<div style="font-size:28px;color:#FFD700;font-weight:900">S/ ${totalCarritoCalc().toFixed(2)}</div>${y.qr?`<img src="${y.qr}">`:''}<div>${y.nombre||''}<br>${y.numero||''}</div></div>`:'Pon tu QR'}
-function totalCarritoCalc(){return carrito.reduce((s,x)=>s+x.precio*x.cantidad,0)}
-async function registrar(){let r=await fetch('/api/negocios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre_negocio:regNombre.value,dueno:regDueno.value,email:regEmail.value,password:regPass.value,telefono:regTelefono.value,tipo_negocio:regTipo.value})});if(!r.ok)return toast('Error');if(regYapeNumero.value||qrRegTemp)localStorage.setItem('yape_pend_'+regEmail.value,JSON.stringify({numero:regYapeNumero.value,nombre:regYapeNombre.value,qr:qrRegTemp}));loginEmail.value=regEmail.value;loginPass.value=regPass.value;cajaRegistro.style.display='none';cajaLogin.style.display='block'}
-function cambiarModo(){modoCajero=!modoCajero;document.body.classList.toggle('modo-cajero',modoCajero);aplicarFiltros()}
-function mostrarTienda(){if(!negocio||!negocio.nombre_negocio)return;let p=localStorage.getItem('yape_pend_'+(negocio.email||''));if(p&&!obtenerYape())localStorage.setItem(claveYape(),p);loginScreen.style.display='none';tienda.style.display='block';saludoNegocio.innerText=negocio.nombre_negocio;btnAlquiler.style.display=esDueno()?'inline-block':'none';cargar();actualizarBarra();cargarDashboard();cargarClientes();actualizarFiados()}
-async function hacerLogin(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:loginEmail.value,password:loginPass.value})});let d=await r.json();if(!d.ok)return toast(d.error||'Error');negocio=d.negocio;negocio.email=negocio.email||loginEmail.value;localStorage.setItem('bachstore_negocio',JSON.stringify(negocio));mostrarTienda()}
+function totalCalc(){return carrito.reduce((s,x)=>s+x.precio*x.cantidad,0)}
+function mostrarQR(){let m=metodoPago.value;camposFiado.style.display=m=='Fiado'?'block':'none';
+if(m!='Yape'&&m!='Plin'){qrPago.style.display='none';return}
+let y=obtenerYape();qrPago.style.display='block';
+qrPago.innerHTML=y&&(y.qr||y.numero)?`<div class="qr">💚 ${m}<div style="font-size:28px;color:#FFD700;font-weight:900">S/ ${totalCalc().toFixed(2)}</div>${y.qr?`<img src="${y.qr}">`:''}<div>${y.nombre||''}<br>${y.numero||''}</div></div>`:'<div class="qr">Pon tu QR en Mi Yape</div>'}
+async function registrar(){let r=await fetch('/api/negocios',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre_negocio:regNombre.value,dueno:regDueno.value,email:regEmail.value,password:regPass.value,telefono:regTelefono.value,tipo_negocio:regTipo.value})});
+if(!r.ok)return toast('Error al registrar');
+if(regYapeNumero.value||qrRegTemp)localStorage.setItem('yape_pend_'+regEmail.value,JSON.stringify({numero:regYapeNumero.value,nombre:regYapeNombre.value,qr:qrRegTemp}));
+loginEmail.value=regEmail.value;loginPass.value=regPass.value;cajaRegistro.style.display='none';cajaLogin.style.display='block';toast('✅ Creado, ahora entra')}
+function mostrarTienda(){if(!negocio||!negocio.nombre_negocio)return;
+let p=localStorage.getItem('yape_pend_'+(negocio.email||''));if(p&&!obtenerYape())localStorage.setItem(claveYape(),p);
+loginScreen.style.display='none';tienda.style.display='block';saludoNegocio.innerText=negocio.nombre_negocio;
+btnAlquiler.style.display=esDueno()?'inline-block':'none';
+cargar();actualizarBarra();cargarDashboard();cargarClientes();actualizarFiados();setTimeout(verificarPlan,700)}
+async function hacerLogin(){let r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:loginEmail.value,password:loginPass.value})});
+let d=await r.json();if(!d.ok)return toast(d.error||'Error');
+negocio=d.negocio;negocio.email=negocio.email||loginEmail.value;
+localStorage.setItem('bachstore_negocio',JSON.stringify(negocio));mostrarTienda()}
 function salir(){localStorage.removeItem('bachstore_negocio');location.reload()}
 function preFoto(e){let r=new FileReader();r.onload=ev=>fotoTemp=ev.target.result;r.readAsDataURL(e.target.files[0])}
-async function abrirScanner(d){scannerDestino=d;modalScanner.style.display='flex';try{await cerrarScanner(true);modalScanner.style.display='flex';scanner=new Html5Qrcode("reader");escaneando=true;await scanner.start({facingMode:"environment"},{fps:10,qrbox:{width:260,height:160}},c=>{if(escaneando){escaneando=false;procesarCodigo(c)}},()=>{})}catch(e){alert('Cámara: '+e)}}
+async function abrirScanner(d){scannerDestino=d;modalScanner.style.display='flex';
+try{await cerrarScanner(true);modalScanner.style.display='flex';scanner=new Html5Qrcode('reader');escaneando=true;
+await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:260,height:160}},c=>{if(escaneando){escaneando=false;procesarCodigo(c)}},()=>{})}catch(e){alert('Cámara: '+e)}}
 async function cerrarScanner(solo){try{if(scanner)await scanner.stop()}catch(e){}scanner=null;reader.innerHTML='';if(!solo)modalScanner.style.display='none'}
-async function procesarCodigo(c){c=String(c).trim();if(scannerDestino==='producto'){codigoBarras.value=c;await cerrarScanner();return}let p=todosProductos.find(x=>String(x.codigo_barras)===c);if(!p){toast('No encontrado');escaneando=true;return}await cerrarScanner();if(scannerDestino==='entrada'){modalEntrada.style.display='flex';entradaProducto.value=p.id;mostrarStockEntrada();return}agregar(p.id)}
+async function procesarCodigo(c){c=String(c).trim();
+if(scannerDestino=='producto'){codigoBarras.value=c;await cerrarScanner();return toast('✅ '+c)}
+let p=todosProductos.find(x=>String(x.codigo_barras)==c);
+if(!p){toast('No encontrado');escaneando=true;return}
+await cerrarScanner();
+if(scannerDestino=='entrada'){modalEntrada.style.display='flex';entradaProducto.value=p.id;mostrarStockEntrada();return}
+agregar(p.id)}
 function verTodos(){categoriaActual='Todos';soloStockBajo=false;buscarInput.value='';aplicarFiltros()}
-async function cargar(){catsGlobal=await(await fetch('/api/categorias?negocio_id='+negocio.id)).json();cats.innerHTML='<div class="cat active" onclick="filtrarCat(\'Todos\',this)">Todos</div>'+catsGlobal.map(c=>`<div class="cat" onclick="filtrarCat('${c.nombre}',this)">${c.nombre}</div>`).join('');categoria.innerHTML=catsGlobal.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');todosProductos=await(await fetch('/api/productos?negocio_id='+negocio.id)).json();aplicarFiltros()}
+async function cargar(){catsGlobal=await(await fetch('/api/categorias?negocio_id='+negocio.id)).json();
+cats.innerHTML='<div class="cat active" onclick="filtrarCat(\'Todos\',this)">Todos</div>'+catsGlobal.map(c=>`<div class="cat" onclick="filtrarCat('${c.nombre}',this)">${c.nombre}</div>`).join('');
+categoria.innerHTML=catsGlobal.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+todosProductos=await(await fetch('/api/productos?negocio_id='+negocio.id)).json();aplicarFiltros()}
 function filtrarCat(c,el){categoriaActual=c;soloStockBajo=false;document.querySelectorAll('.cat').forEach(b=>b.classList.remove('active'));el.classList.add('active');aplicarFiltros()}
-function aplicarFiltros(){let t=buscarInput.value.toLowerCase();let f=todosProductos.filter(p=>(!soloStockBajo||p.stock<=5)&&(categoriaActual==='Todos'||p.categoria===categoriaActual)&&(!t||p.nombre.toLowerCase().includes(t)));contadorProductos.innerText='('+f.length+')';grid.innerHTML=f.map(p=>`<div class="card"><div class="img">${p.imagen?`<img src="${p.imagen}">`:'🛍️'}</div><h4>${p.nombre}</h4><small>Stock ${p.stock}</small><div class="price">S/ ${p.precio_venta}</div><button style="background:#FFD700" onclick="agregar(${p.id})">⚡ Vender</button>${modoCajero?'':`<button style="background:#eee" onclick="editar(${p.id})">Editar</button><button style="background:#fee;color:red" onclick="eliminar(${p.id})">🗑️</button>`}</div>`).join('')}
-function abrirEntrada(){entradaProducto.innerHTML=todosProductos.map(p=>`<option value="${p.id}">${p.nombre} (${p.stock})</option>`).join('');mostrarStockEntrada();renderEntradas();modalEntrada.style.display='flex'}
-function mostrarStockEntrada(){let p=todosProductos.find(x=>String(x.id)===entradaProducto.value);if(p)entradaStockActual.innerText=p.nombre+' stock '+p.stock+' → '+(Number(p.stock)+Number(entradaCantidad.value||0))}
-function renderEntradas(){let e=JSON.parse(localStorage.getItem('entradas_'+negocio.id)||'[]');listaEntradas.innerHTML=e.slice(0,8).map(x=>`<div class="card2" style="background:#F0FDF4">📦 +${x.cantidad} ${x.nombre}<br><small>${x.proveedor||''}</small></div>`).join('')}
-async function guardarEntrada(){let p=todosProductos.find(x=>String(x.id)===entradaProducto.value),cant=Number(entradaCantidad.value);if(!p||!cant)return toast('Cantidad');let cat=catsGlobal.find(c=>c.nombre===p.categoria);let r=await fetch('/api/productos/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:p.nombre,categoria_id:cat?cat.id:p.categoria_id,precio_compra:entradaCompra.value||p.precio_compra,precio_venta:p.precio_venta,stock:Number(p.stock)+cant,stock_minimo:5,negocio_id:negocio.id,tipo_igv:p.tipo_igv||'gravado',imagen:p.imagen||'',codigo_barras:p.codigo_barras||null})});if(!r.ok)return toast('Error');let e=JSON.parse(localStorage.getItem('entradas_'+negocio.id)||'[]');e.unshift({nombre:p.nombre,cantidad:cant,proveedor:entradaProveedor.value});localStorage.setItem('entradas_'+negocio.id,JSON.stringify(e));toast('📦 Stock sumado');await cargar();abrirEntrada()}
-async function cargarClientes(){try{clientesGlobal=await(await fetch('/api/clientes?negocio_id='+negocio.id)).json();selectCliente.innerHTML='<option value="">Manual</option>'+clientesGlobal.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');listaClientes.innerHTML=clientesGlobal.map(c=>`<div class="item">${c.nombre}<span>${c.doc}</span></div>`).join('')}catch(e){}}
+function aplicarFiltros(){let t=buscarInput.value.toLowerCase();
+let f=todosProductos.filter(p=>(!soloStockBajo||p.stock<=5)&&(categoriaActual=='Todos'||p.categoria==categoriaActual)&&(!t||p.nombre.toLowerCase().includes(t)||String(p.codigo_barras||'').includes(t)));
+contadorProductos.innerText='('+f.length+'/'+todosProductos.length+')';
+grid.innerHTML=f.map(p=>`<div class="card"><div class="img">${p.imagen?`<img src="${p.imagen}">`:'🛍️'}</div><h4>${p.nombre}</h4><small>${p.stock<=5?'⚠️ ':''}Stock ${p.stock}</small><div class="price">S/ ${p.precio_venta}</div><button style="background:#FFD700" onclick="agregar(${p.id})">⚡ Vender</button><button class="admin" style="background:#eee" onclick="editar(${p.id})">Editar</button><button class="admin" style="background:#fee;color:red" onclick="eliminar(${p.id})">🗑️</button></div>`).join('')||'<p>Sin productos</p>'}
+function abrirEntrada(){entradaProducto.innerHTML=todosProductos.map(p=>`<option value="${p.id}">${p.nombre} (${p.stock})</option>`).join('');mostrarStockEntrada();
+let e=JSON.parse(localStorage.getItem('entradas_'+negocio.id)||'[]');
+listaEntradas.innerHTML=e.slice(0,8).map(x=>`<div class="card2" style="background:#F0FDF4">📦 +${x.cantidad} ${x.nombre}<br><small>${x.proveedor||''}</small></div>`).join('');
+modalEntrada.style.display='flex'}
+function mostrarStockEntrada(){let p=todosProductos.find(x=>x.id==entradaProducto.value);if(p)entradaStockActual.innerText=p.nombre+' stock '+p.stock+' → '+(Number(p.stock)+Number(entradaCantidad.value||0))}
+async function guardarEntrada(){let p=todosProductos.find(x=>x.id==entradaProducto.value),cant=Number(entradaCantidad.value);
+if(!p||!cant)return toast('Pon cantidad');
+let cat=catsGlobal.find(c=>c.nombre==p.categoria);
+let r=await fetch('/api/productos/'+p.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:p.nombre,categoria_id:cat?cat.id:p.categoria_id,precio_compra:entradaCompra.value||p.precio_compra,precio_venta:p.precio_venta,stock:Number(p.stock)+cant,stock_minimo:5,negocio_id:negocio.id,tipo_igv:p.tipo_igv||'gravado',imagen:p.imagen||'',codigo_barras:p.codigo_barras||null})});
+if(!r.ok)return toast('Error');
+let e=JSON.parse(localStorage.getItem('entradas_'+negocio.id)||'[]');e.unshift({nombre:p.nombre,cantidad:cant,proveedor:entradaProveedor.value});
+localStorage.setItem('entradas_'+negocio.id,JSON.stringify(e));toast('📦 Stock sumado');await cargar();abrirEntrada()}
+async function cargarClientes(){try{clientesGlobal=await(await fetch('/api/clientes?negocio_id='+negocio.id)).json();
+selectCliente.innerHTML='<option value="">Manual</option>'+clientesGlobal.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+listaClientes.innerHTML=clientesGlobal.map(c=>`<div class="item">${c.nombre}<span>${c.doc}</span></div>`).join('')}catch(e){}}
 function abrirClientes(){modalClientes.style.display='flex';cargarClientes()}
-async function guardarCliente(){await fetch('/api/clientes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:cliNombre.value,doc:cliDoc.value,tipo_doc:cliDoc.value.length===11?'RUC':'DNI',telefono:cliTelefono.value,negocio_id:negocio.id})});cargarClientes()}
-function elegirCliente(){let c=clientesGlobal.find(x=>String(x.id)===selectCliente.value);if(c){clienteDoc.value=c.doc;clienteNombre.value=c.nombre}}
-async function cargarDashboard(){try{let d=await(await fetch('/api/dashboard/stats?negocio_id='+negocio.id)).json();dashHoy.innerText='S/ '+Number(d.ventasHoy.monto||0).toFixed(2);dashHoyCant.innerText=d.ventasHoy.total+' ventas';dashMes.innerText='S/ '+Number(d.ventasMes.monto||0).toFixed(2);dashMesCant.innerText=d.ventasMes.total+' ventas';dashBajo.innerText=d.bajoStock.length}catch(e){}}
-function agregar(id){let p=todosProductos.find(x=>x.id===id);if(!p||p.stock<=0)return toast('Sin stock');let e=carrito.find(x=>x.id===id);e?e.cantidad++:carrito.push({id:p.id,nombre:p.nombre,precio:Number(p.precio_venta),cantidad:1});guardarCarrito();toast(p.nombre+' ✅')}
+async function guardarCliente(){await fetch('/api/clientes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:cliNombre.value,doc:cliDoc.value,tipo_doc:cliDoc.value.length==11?'RUC':'DNI',telefono:cliTelefono.value,negocio_id:negocio.id})});cargarClientes();toast('👥 Guardado')}
+function elegirCliente(){let c=clientesGlobal.find(x=>x.id==selectCliente.value);if(c){clienteDoc.value=c.doc;clienteNombre.value=c.nombre}}
+async function cargarDashboard(){try{let d=await(await fetch('/api/dashboard/stats?negocio_id='+negocio.id)).json();
+dashHoy.innerText='S/ '+Number(d.ventasHoy.monto||0).toFixed(2);dashHoyCant.innerText=d.ventasHoy.total+' ventas';
+dashMes.innerText='S/ '+Number(d.ventasMes.monto||0).toFixed(2);dashMesCant.innerText=d.ventasMes.total+' ventas';
+dashBajo.innerText=d.bajoStock.length}catch(e){}}
+function agregar(id){let p=todosProductos.find(x=>x.id==id);if(!p||p.stock<=0)return toast('Sin stock');
+let e=carrito.find(x=>x.id==id);e?e.cantidad++:carrito.push({id:p.id,nombre:p.nombre,precio:Number(p.precio_venta),cantidad:1});
+guardarCarrito();toast(p.nombre+' ✅')}
 function guardarCarrito(){localStorage.setItem('bachstore_carrito',JSON.stringify(carrito));actualizarBarra()}
-function actualizarBarra(){barraCarrito.style.display=carrito.length?'flex':'none';textoCarrito.innerText='🛒 '+carrito.reduce((s,x)=>s+x.cantidad,0);totalCarrito.innerText='S/ '+totalCarritoCalc().toFixed(2)}
+function actualizarBarra(){barraCarrito.style.display=carrito.length?'flex':'none';textoCarrito.innerText='🛒 '+carrito.reduce((s,x)=>s+x.cantidad,0);totalCarrito.innerText='S/ '+totalCalc().toFixed(2)}
 function abrirCarrito(){renderCarrito();modalCarrito.style.display='flex'}
-function renderCarrito(){listaCarrito.innerHTML=carrito.map((it,i)=>`<div class="item"><b>${it.nombre}</b><span><button onclick="cambiarCant(${i},-1)">-</button> ${it.cantidad} <button onclick="cambiarCant(${i},1)">+</button></span><b>S/ ${(it.precio*it.cantidad).toFixed(2)}</b></div>`).join('');resumenCarrito.innerHTML='<b>Total S/ '+totalCarritoCalc().toFixed(2)+'</b>';mostrarQR()}
+function renderCarrito(){listaCarrito.innerHTML=carrito.map((it,i)=>`<div class="item"><b>${it.nombre}</b><span><button onclick="cambiarCant(${i},-1)">-</button> ${it.cantidad} <button onclick="cambiarCant(${i},1)">+</button></span><b>S/ ${(it.precio*it.cantidad).toFixed(2)}</b></div>`).join('')||'Vacío';
+resumenCarrito.innerText='Total S/ '+totalCalc().toFixed(2);mostrarQR()}
 function cambiarCant(i,d){carrito[i].cantidad+=d;if(carrito[i].cantidad<=0)carrito.splice(i,1);guardarCarrito();renderCarrito()}
-async function confirmarVenta(){let total=totalCarritoCalc(),m=metodoPago.value,rec=Number(montoRecibido.value||0);if(m==='Fiado'&&!fiadoVentaNombre.value)return toast('Nombre fiado');if(m==='Efectivo'&&rec<total)return toast('Falta pago');if(m!=='Efectivo')rec=total;let detalle=carrito.map(x=>x.cantidad+'x '+x.nombre).join(', ');let r=await fetch('/api/ventas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:carrito.map(x=>({producto_id:x.id,cantidad:x.cantidad,precio_unitario:x.precio})),metodo_pago:m,monto_recibido:rec,negocio_id:negocio.id,tipo_comprobante:tipoComprobante.value,cliente_doc:clienteDoc.value,cliente_nombre:clienteNombre.value||fiadoVentaNombre.value})});let d=await r.json().catch(()=>({}));if(!r.ok)return toast(d.error||'Error');if(m==='Fiado'){let f=obtenerFiados();f.unshift({id:Date.now(),nombre:fiadoVentaNombre.value,telefono:fiadoVentaTelefono.value,monto:total,pagado:0,detalle});guardarFiados(f)}carrito=[];guardarCarrito();modalCarrito.style.display='none';mostrarTicket(d.venta_id);cargar();cargarDashboard()}
-async function mostrarTicket(id){let d=await(await fetch('/api/ventas/'+id)).json();contenidoTicket.innerHTML=`<h2>${negocio.nombre_negocio}</h2><hr>${d.items.map(x=>x.nombre+' x'+x.cantidad+'<br>').join('')}<hr><b>S/ ${Number(d.venta.total).toFixed(2)}</b>`;modalTicket.style.display='flex'}
-async function abrirVentas(){modalVentas.style.display='flex';ventasGlobal=await(await fetch('/api/ventas?negocio_id='+negocio.id)).json();let h=new Date().toISOString().slice(0,10);filtroDesde.value=h;filtroHasta.value=h;filtrarVentas()}
-function filtrarVentas(){let f=ventasGlobal.filter(v=>{let x=new Date(v.fecha).toISOString().slice(0,10);return x>=filtroDesde.value&&x<=filtroHasta.value});totalFiltrado.innerText='S/ '+f.reduce((s,v)=>s+Number(v.total),0).toFixed(2);listaVentas.innerHTML=f.map(v=>`<div class="item" onclick="modalVentas.style.display='none';mostrarTicket(${v.id})">#${v.id} ${v.metodo_pago}<b>S/ ${Number(v.total).toFixed(2)}</b></div>`).join('')}
-function abrir(){editandoId=null;fotoTemp='';nombre.value=compra.value=venta.value=stock.value=imagenUrl.value=codigoBarras.value='';modal.style.display='flex'}
-function editar(id){let p=todosProductos.find(x=>x.id===id);editandoId=id;fotoTemp=p.imagen||'';nombre.value=p.nombre;compra.value=p.precio_compra;venta.value=p.precio_venta;stock.value=p.stock;codigoBarras.value=p.codigo_barras||'';imagenUrl.value=p.imagen&&p.imagen.length<500?p.imagen:'';modal.style.display='flex'}
+async function confirmarVenta(){let total=totalCalc(),m=metodoPago.value,rec=Number(montoRecibido.value||0);
+if(!carrito.length)return toast('Carrito vacío');
+if(m=='Fiado'&&!fiadoVentaNombre.value)return toast('Nombre del fiado');
+if(m=='Efectivo'&&rec<total)return toast('Falta pago, total S/ '+total.toFixed(2));
+if(m!='Efectivo')rec=total;
+let detalle=carrito.map(x=>x.cantidad+'x '+x.nombre).join(', ');
+let r=await fetch('/api/ventas',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:carrito.map(x=>({producto_id:x.id,cantidad:x.cantidad,precio_unitario:x.precio})),metodo_pago:m,monto_recibido:rec,negocio_id:negocio.id,tipo_comprobante:tipoComprobante.value,cliente_doc:clienteDoc.value,cliente_nombre:clienteNombre.value||fiadoVentaNombre.value})});
+let d=await r.json().catch(()=>({}));if(!r.ok)return toast(d.error||'Error al vender');
+if(m=='Fiado'){let f=obtenerFiados();f.unshift({id:Date.now(),nombre:fiadoVentaNombre.value,telefono:fiadoVentaTelefono.value,monto:total,pagado:0,detalle});guardarFiados(f)}
+carrito=[];guardarCarrito();modalCarrito.style.display='none';mostrarTicket(d.venta_id);cargar();cargarDashboard()}
+async function mostrarTicket(id){let d=await(await fetch('/api/ventas/'+id)).json();
+contenidoTicket.innerHTML=`<h2>${negocio.nombre_negocio}</h2><hr>${d.items.map(x=>x.nombre+' x'+x.cantidad+'<br>').join('')}<hr><b>S/ ${Number(d.venta.total).toFixed(2)}</b><br>${d.venta.metodo_pago}`;
+modalTicket.style.display='flex'}
+async function abrirVentas(){modalVentas.style.display='flex';ventasGlobal=await(await fetch('/api/ventas?negocio_id='+negocio.id)).json();
+let h=new Date().toISOString().slice(0,10);filtroDesde.value=h;filtroHasta.value=h;filtrarVentas()}
+function filtrarVentas(){let f=ventasGlobal.filter(v=>{let x=new Date(v.fecha).toISOString().slice(0,10);return x>=filtroDesde.value&&x<=filtroHasta.value});
+totalFiltrado.innerText='Total S/ '+f.reduce((s,v)=>s+Number(v.total),0).toFixed(2);
+listaVentas.innerHTML=f.map(v=>`<div class="item" onclick="modalVentas.style.display='none';mostrarTicket(${v.id})">#${v.id} ${v.metodo_pago}<b>S/ ${Number(v.total).toFixed(2)}</b></div>`).join('')||'Sin ventas'}
+function abrirProducto(){editandoId=null;fotoTemp='';nombre.value=compra.value=venta.value=stock.value=imagenUrl.value=codigoBarras.value='';modalProducto.style.display='flex'}
+function editar(id){let p=todosProductos.find(x=>x.id==id);editandoId=id;fotoTemp=p.imagen||'';
+nombre.value=p.nombre;compra.value=p.precio_compra;venta.value=p.precio_venta;stock.value=p.stock;
+tipoIgv.value=p.tipo_igv||'gravado';codigoBarras.value=p.codigo_barras||'';
+imagenUrl.value=p.imagen&&p.imagen.length<500?p.imagen:'';
+let c=catsGlobal.find(x=>x.nombre==p.categoria);if(c)categoria.value=c.id;
+modalProducto.style.display='flex'}
 async function eliminar(id){if(confirm('¿Eliminar?')){await fetch('/api/productos/'+id+'?negocio_id='+negocio.id,{method:'DELETE'});cargar()}}
-async function guardar(){let r=await fetch(editandoId?'/api/productos/'+editandoId:'/api/productos',{method:editandoId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre.value,categoria_id:categoria.value,precio_compra:compra.value,precio_venta:venta.value,stock:stock.value,stock_minimo:5,negocio_id:negocio.id,tipo_igv:tipoIgv.value,imagen:fotoTemp||imagenUrl.value,codigo_barras:codigoBarras.value||null})});if(!r.ok)return toast('Error');modal.style.display='none';cargar()}
+async function guardarProducto(){let r=await fetch(editandoId?'/api/productos/'+editandoId:'/api/productos',{method:editandoId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre.value,categoria_id:categoria.value,precio_compra:compra.value,precio_venta:venta.value,stock:stock.value,stock_minimo:5,negocio_id:negocio.id,tipo_igv:tipoIgv.value,imagen:fotoTemp||imagenUrl.value,codigo_barras:codigoBarras.value||null})});
+if(!r.ok)return toast('Error al guardar');modalProducto.style.display='none';cargar();toast('✅ Producto guardado')}
 mostrarTienda();
 </script>
-</body>
-</html>
+</body></html>
