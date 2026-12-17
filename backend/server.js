@@ -194,5 +194,34 @@ app.get('/api/ganancias',async(req,res)=>{try{const negocio_id=req.query.negocio
 app.get('/api/cierre',async(req,res)=>{try{const negocio_id=req.query.negocio_id||1,fecha=req.query.fecha||null;const [porMetodo]=await pool.query("SELECT metodo_pago,COUNT(*) as cantidad,COALESCE(SUM(total),0) as monto FROM ventas WHERE negocio_id=? AND DATE(fecha)=COALESCE(?,CURDATE()) GROUP BY metodo_pago",[negocio_id,fecha]);const [total]=await pool.query("SELECT COUNT(*) as cantidad,COALESCE(SUM(total),0) as monto FROM ventas WHERE negocio_id=? AND DATE(fecha)=COALESCE(?,CURDATE())",[negocio_id,fecha]);const [gastos]=await pool.query("SELECT COALESCE(SUM(monto),0) as monto FROM gastos WHERE negocio_id=? AND fecha=COALESCE(?,CURDATE())",[negocio_id,fecha]);res.json({porMetodo,total:total[0],gastosHoy:Number(gastos[0].monto)})}catch(e){res.status(500).json({error:e.message})}});
 // ===== ANULAR VENTA =====
 app.delete('/api/ventas/:id',async(req,res)=>{const conn=await pool.getConnection();try{await conn.beginTransaction();const [v]=await conn.query("SELECT * FROM ventas WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);if(!v.length)throw new Error('No es tu venta');const [items]=await conn.query("SELECT * FROM detalle_ventas WHERE venta_id=?",[req.params.id]);for(const it of items)await conn.query("UPDATE productos SET stock=stock+? WHERE id=?",[it.cantidad,it.producto_id]);await conn.query("DELETE FROM detalle_ventas WHERE venta_id=?",[req.params.id]);await conn.query("DELETE FROM ventas WHERE id=?",[req.params.id]);await conn.commit();res.json({ok:true})}catch(e){await conn.rollback();res.status(400).json({error:e.message})}finally{conn.release()}});
+// ===== IMPORTAR PRODUCTOS =====
+app.post('/api/productos/importar',async(req,res)=>{
+  const {negocio_id,productos}=req.body;
+  if(!Array.isArray(productos)||!productos.length)return res.status(400).json({error:'Sin productos'});
+  let creados=0,actualizados=0,errores=0;
+  for(const p of productos){
+    try{
+      if(!p.nombre)throw new Error('sin nombre');
+      let categoria_id=null;
+      if(p.categoria){
+        const [c]=await pool.query("SELECT id FROM categorias WHERE nombre=? AND negocio_id=?",[p.categoria,negocio_id]);
+        if(c.length)categoria_id=c[0].id;
+        else{const [n]=await pool.query("INSERT INTO categorias (nombre,negocio_id) VALUES (?,?)",[p.categoria,negocio_id]);categoria_id=n.insertId;}
+      }
+      const [existe]=p.codigo_barras
+        ?await pool.query("SELECT id FROM productos WHERE codigo_barras=? AND negocio_id=?",[p.codigo_barras,negocio_id])
+        :await pool.query("SELECT id FROM productos WHERE nombre=? AND negocio_id=?",[p.nombre,negocio_id]);
+      const datos=[p.codigo_barras||null,p.nombre,categoria_id,Number(p.precio_compra||0),Number(p.precio_venta||0),Number(p.stock||0)];
+      if(existe.length){
+        await pool.query("UPDATE productos SET codigo_barras=?,nombre=?,categoria_id=COALESCE(?,categoria_id),precio_compra=?,precio_venta=?,stock=?,activo=1 WHERE id=? AND negocio_id=?",[...datos,existe[0].id,negocio_id]);
+        actualizados++;
+      }else{
+        await pool.query("INSERT INTO productos (codigo_barras,nombre,categoria_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv) VALUES (?,?,?,?,?,?,5,1,?,'gravado')",[...datos,negocio_id]);
+        creados++;
+      }
+    }catch(e){errores++}
+  }
+  res.json({ok:true,creados,actualizados,errores});
+});
 const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
