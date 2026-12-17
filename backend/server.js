@@ -14,7 +14,6 @@ const pool = mysql.createPool({
   connectionLimit: 10, allowPublicKeyRetrieval: true
 });
 const DUENO_EMAIL = 'admin@bachstore.com';
-// ===== COLUMNAS DEL PLAN - SE CREAN SOLAS =====
 async function crearColumnasPlan(){
   const columnas = [
     "ALTER TABLE negocios ADD COLUMN plan_precio DECIMAL(10,2) DEFAULT 30",
@@ -132,7 +131,6 @@ app.delete('/api/clientes/:id', async (req,res)=>{
   try{await pool.query("DELETE FROM clientes WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);res.json({ok:true})}
   catch(e){res.status(500).json({error:e.message})}
 });
-// ===== LOGIN CON PLAN REAL =====
 app.post('/api/login', async (req,res)=>{
   const {email,password}=req.body;
   try{
@@ -153,14 +151,12 @@ app.post('/api/negocios', async (req,res)=>{
     res.json({id:r.insertId,mensaje:'Negocio creado ✅ Plan S/30 vence en 30 días'});
   }catch(e){res.status(500).json({error:e.message})}
 });
-// ===== PANEL DUENO: LISTA REAL =====
 app.get('/api/negocios', async (req,res)=>{
   try{
     const [rows]=await pool.query("SELECT id,nombre_negocio,dueno,email,telefono,activo,fecha_registro,tipo_negocio,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado FROM negocios ORDER BY id DESC");
     res.json(rows);
   }catch(e){res.status(500).json({error:e.message})}
 });
-// ===== PANEL DUENO: RENOVAR / BLOQUEAR / CAMBIAR PLAN =====
 app.put('/api/negocios/:id/plan', async (req,res)=>{
   try{
     const {admin_email,plan_precio,plan_vence,bloqueado,renovar}=req.body;
@@ -186,5 +182,11 @@ app.get('/api/dashboard/stats', async (req,res)=>{
     res.json({ventasHoy:ventasHoy[0],ventasMes:ventasMes[0],bajoStock,top,ultimas});
   }catch(e){res.status(500).json({error:e.message})}
 });
+// ===== GASTOS =====
+async function crearTablaGastos(){try{await pool.query(`CREATE TABLE IF NOT EXISTS gastos (id INT AUTO_INCREMENT PRIMARY KEY,negocio_id INT,concepto VARCHAR(150),categoria VARCHAR(50),monto DECIMAL(10,2),fecha DATE,creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);console.log('✅ Tabla gastos lista')}catch(e){console.log(e.message)}}
+crearTablaGastos();
+app.get('/api/gastos',async(req,res)=>{try{const [rows]=await pool.query("SELECT *,DATE_FORMAT(fecha,'%Y-%m-%d') as fecha_txt FROM gastos WHERE negocio_id=? ORDER BY fecha DESC,id DESC LIMIT 100",[req.query.negocio_id||1]);res.json(rows)}catch(e){res.status(500).json({error:e.message})}});
+app.post('/api/gastos',async(req,res)=>{try{const {negocio_id,concepto,categoria,monto,fecha}=req.body;if(!concepto||!monto)return res.status(400).json({error:'Falta concepto y monto'});const [r]=await pool.query("INSERT INTO gastos (negocio_id,concepto,categoria,monto,fecha) VALUES (?,?,?,?,COALESCE(?,CURDATE()))",[negocio_id,concepto,categoria||'Otro',monto,fecha||null]);res.json({id:r.insertId})}catch(e){res.status(500).json({error:e.message})}});
+app.delete('/api/gastos/:id',async(req,res)=>{try{await pool.query("DELETE FROM gastos WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}});
 const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
