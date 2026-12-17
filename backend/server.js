@@ -208,9 +208,10 @@ app.post('/api/productos/importar',async(req,res)=>{
         if(c.length)categoria_id=c[0].id;
         else{const [n]=await pool.query("INSERT INTO categorias (nombre,negocio_id) VALUES (?,?)",[p.categoria,negocio_id]);categoria_id=n.insertId;}
       }
-      const [existe]=p.codigo_barras
+      let [existe]=p.codigo_barras
         ?await pool.query("SELECT id FROM productos WHERE codigo_barras=? AND negocio_id=?",[p.codigo_barras,negocio_id])
         :await pool.query("SELECT id FROM productos WHERE nombre=? AND negocio_id=?",[p.nombre,negocio_id]);
+      if(!existe.length)[existe]=await pool.query("SELECT id FROM productos WHERE nombre=? AND negocio_id=?",[p.nombre,negocio_id]);
       const datos=[p.codigo_barras||null,p.nombre,categoria_id,Number(p.precio_compra||0),Number(p.precio_venta||0),Number(p.stock||0)];
       if(existe.length){
         await pool.query("UPDATE productos SET codigo_barras=?,nombre=?,categoria_id=COALESCE(?,categoria_id),precio_compra=?,precio_venta=?,stock=?,activo=1 WHERE id=? AND negocio_id=?",[...datos,existe[0].id,negocio_id]);
