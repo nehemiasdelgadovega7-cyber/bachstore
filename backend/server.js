@@ -1,3 +1,4 @@
+const {emitirSunat}=require('./sunat');
 const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
@@ -101,8 +102,23 @@ app.post('/api/ventas', async (req,res)=>{
       await conn.query("INSERT INTO detalle_ventas (venta_id,producto_id,cantidad,precio_unitario,subtotal) VALUES (?,?,?,?,?)",[venta.insertId,it.producto_id,it.cantidad,it.precio_unitario,it.cantidad*it.precio_unitario]);
       await conn.query("UPDATE productos SET stock=stock-? WHERE id=?",[it.cantidad,it.producto_id]);
     }
-    await conn.commit();
-    res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto});
+   console.log('VENTA>>>', tipo_comprobante, cliente_doc);
+    let sunat=null;
+if(['boleta','factura'].includes(String(tipo_comprobante).toLowerCase())){
+ try{
+  await conn.query("CREATE TABLE IF NOT EXISTS sunat_correlativos(tipo VARCHAR(20) PRIMARY KEY,ultimo INT NOT NULL)");
+  await conn.query("INSERT IGNORE INTO sunat_correlativos VALUES('boleta',2),('factura',0)");
+  await conn.query("UPDATE sunat_correlativos SET ultimo=ultimo+1 WHERE tipo=?",[tipo_comprobante]);
+  const [[c]]=await conn.query("SELECT ultimo FROM sunat_correlativos WHERE tipo=?",[tipo_comprobante]);
+  const itemsSunat=[];
+  for(const it of items){const [[p]]=await conn.query("SELECT nombre,tipo_igv FROM productos WHERE id=?",[it.producto_id]);
+   const imp=it.cantidad*it.precio_unitario,g=p.tipo_igv==='gravado';
+   itemsSunat.push({nombre:p.nombre,cantidad:it.cantidad,precio_unitario:it.precio_unitario,base:g?imp/1.18:imp,igv:g?imp-imp/1.18:0,tipo_igv:p.tipo_igv});}
+  sunat=await emitirSunat({tipo:tipo_comprobante,correlativo:c.ultimo,cliente_doc,cliente_nombre,subtotal:subtotalTotal,igv:igvTotal,total,items:itemsSunat});
+ }catch(e){sunat={error:e.message}}
+}
+await conn.commit();
+    res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto,sunat});
   }catch(e){await conn.rollback();res.status(400).json({error:e.message})}
   finally{conn.release()}
 });

@@ -1,0 +1,12 @@
+node_modules/
+.env
+*.p12
+cdr.zip
+backend/ver*.js
+backend/arreglo*.js
+backend/crear*.js
+backend/conectar.js
+backend/*-prueba.js
+backend/probar-cert.js
+backend/server-respaldo.js
+backend/*.xml
