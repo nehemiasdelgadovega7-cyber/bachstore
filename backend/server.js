@@ -118,7 +118,7 @@ if(['boleta','factura'].includes(String(tipo_comprobante).toLowerCase())){
  }catch(e){sunat={error:e.message}}
 }
 await conn.commit();
-    console.log('SUNAT>>>',JSON.stringify(sunat));res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto,sunat});
+    console.log('CERTLEN>>>',(process.env.CERT_P12_BASE64||'').length);console.log('SUNAT>>>',JSON.stringify(sunat));res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto,sunat});
   }catch(e){await conn.rollback();res.status(400).json({error:e.message})}
   finally{conn.release()}
 });
