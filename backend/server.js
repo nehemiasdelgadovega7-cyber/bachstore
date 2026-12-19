@@ -117,6 +117,13 @@ if(['boleta','factura'].includes(String(tipo_comprobante).toLowerCase())){
   sunat=await emitirSunat({tipo:tipo_comprobante,correlativo:c.ultimo,cliente_doc,cliente_nombre,subtotal:subtotalTotal,igv:igvTotal,total,items:itemsSunat});
  }catch(e){sunat={error:e.message}}
 }
+if(sunat){
+  for(const col of ["sunat_serie VARCHAR(10)","sunat_correlativo INT","sunat_codigo VARCHAR(10)","sunat_descripcion TEXT","sunat_estado VARCHAR(20)"]){
+    try{await conn.query(`ALTER TABLE ventas ADD COLUMN ${col}`)}catch(e){}
+  }
+  await conn.query("UPDATE ventas SET sunat_serie=?,sunat_correlativo=?,sunat_codigo=?,sunat_descripcion=?,sunat_estado=? WHERE id=?",
+  [sunat.serie||null,sunat.correlativo||null,sunat.codigo||null,sunat.descripcion||sunat.error||null,sunat.codigo==='0'?'ACEPTADO':(sunat.error?'ERROR':'OBSERVADO'),venta.insertId]);
+}
 await conn.commit();
     console.log('CERTLEN>>>',(process.env.CERT_P12_BASE64||'').length);console.log('SUNAT>>>',JSON.stringify(sunat));res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto,sunat});
   }catch(e){await conn.rollback();res.status(400).json({error:e.message})}
