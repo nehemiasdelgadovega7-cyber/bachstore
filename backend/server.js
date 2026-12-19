@@ -33,6 +33,15 @@ async function crearTokenComprobante(){
  try{await pool.query("UPDATE ventas SET token=MD5(CONCAT(id,'-',RAND(),'-',NOW())) WHERE token IS NULL")}catch(e){}
 }
 crearTokenComprobante();
+async function crearColumnasFacturacion(){
+ for(const sql of ["ALTER TABLE negocios ADD COLUMN ruc VARCHAR(11)","ALTER TABLE negocios ADD COLUMN razon_social VARCHAR(150)","ALTER TABLE negocios ADD COLUMN direccion VARCHAR(200)","ALTER TABLE negocios ADD COLUMN emite_sunat TINYINT DEFAULT 0"]){try{await pool.query(sql)}catch(e){}}
+}
+crearColumnasFacturacion();
+app.put('/api/negocios/:id/facturacion',async(req,res)=>{
+ try{const {ruc,razon_social,direccion}=req.body;
+ await pool.query("UPDATE negocios SET ruc=?,razon_social=?,direccion=? WHERE id=?",[ruc||null,razon_social||null,direccion||null,req.params.id]);
+ res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}
+});
 app.use(express.static(path.join(__dirname, '../frontend')));
 app.get('/', (req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html')));
 app.get('/api/categorias', async (req,res)=>{
@@ -90,6 +99,10 @@ app.post('/api/ventas', async (req,res)=>{
   if(!items||!items.length) return res.status(400).json({error:'Carrito vacío'});
   if(tipo_comprobante==='boleta'&&cliente_doc.length!==8) return res.status(400).json({error:'Boleta necesita DNI 8'});
   if(tipo_comprobante==='factura'&&(cliente_doc.length!==11||!cliente_nombre)) return res.status(400).json({error:'Factura necesita RUC 11 y Razón Social'});
+  if(['boleta','factura'].includes(String(tipo_comprobante).toLowerCase())){
+    try{const [[neg]]=await pool.query("SELECT emite_sunat FROM negocios WHERE id=?",[negocio_id]);
+    if(!neg||Number(neg.emite_sunat||0)!==1) return res.status(403).json({error:'Este negocio no emite boleta/factura, solo ticket'});}catch(e){}
+  }
   const conn=await pool.getConnection();
   try{
     await conn.beginTransaction();
@@ -143,7 +156,7 @@ app.get('/api/ventas', async (req,res)=>{
 });
 app.get('/api/ventas/:id', async (req,res)=>{
   try{
-    const [v]=await pool.query('SELECT * FROM ventas WHERE id=?',[req.params.id]);
+    const [v]=await pool.query('SELECT v.*,n.nombre_negocio,n.ruc,n.razon_social,n.direccion FROM ventas v LEFT JOIN negocios n ON n.id=v.negocio_id WHERE v.id=?',[req.params.id]);
     if(!v.length) return res.status(404).json({error:'No encontrada'});
     const esDuenoVenta=req.query.negocio_id&&Number(req.query.negocio_id)===Number(v[0].negocio_id);
     if(!esDuenoVenta&&(!v[0].token||req.query.t!==v[0].token)) return res.status(403).json({error:'Link no válido'});
@@ -170,7 +183,7 @@ app.post('/api/login', async (req,res)=>{
     const [rows]=await pool.query("SELECT *,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence_txt FROM negocios WHERE email=? AND password=? AND activo=1",[email,password]);
     if(!rows.length) return res.status(401).json({error:'Correo o contraseña incorrectos'});
     const n=rows[0];
-    res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0)}});
+    res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0)}});
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.post('/api/negocios', async (req,res)=>{
@@ -186,21 +199,23 @@ app.post('/api/negocios', async (req,res)=>{
 });
 app.get('/api/negocios', async (req,res)=>{
   try{
-    const [rows]=await pool.query("SELECT id,nombre_negocio,dueno,email,telefono,activo,fecha_registro,tipo_negocio,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado FROM negocios ORDER BY id DESC");
+    const [rows]=await pool.query("SELECT id,nombre_negocio,dueno,email,telefono,activo,fecha_registro,tipo_negocio,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado,ruc,razon_social,emite_sunat FROM negocios ORDER BY id DESC");
     res.json(rows);
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.put('/api/negocios/:id/plan', async (req,res)=>{
   try{
-    const {admin_email,plan_precio,plan_vence,bloqueado,renovar}=req.body;
+    const {admin_email,plan_precio,plan_vence,bloqueado,renovar,emite_sunat}=req.body;
     if((admin_email||'').toLowerCase()!==DUENO_EMAIL) return res.status(403).json({error:'Solo el dueño'});
-    if(renovar){
+    if(emite_sunat!==undefined){
+      await pool.query("UPDATE negocios SET emite_sunat=? WHERE id=?",[emite_sunat?1:0,req.params.id]);
+    }else if(renovar){
       await pool.query("UPDATE negocios SET plan_vence=DATE_ADD(GREATEST(COALESCE(plan_vence,CURDATE()),CURDATE()),INTERVAL 30 DAY),bloqueado=0 WHERE id=?",[req.params.id]);
     }else{
       await pool.query("UPDATE negocios SET plan_precio=COALESCE(?,plan_precio),plan_vence=COALESCE(?,plan_vence),bloqueado=COALESCE(?,bloqueado) WHERE id=?",
       [plan_precio||null,plan_vence||null,bloqueado===undefined?null:(bloqueado?1:0),req.params.id]);
     }
-    const [rows]=await pool.query("SELECT id,nombre_negocio,email,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado FROM negocios WHERE id=?",[req.params.id]);
+    const [rows]=await pool.query("SELECT id,nombre_negocio,email,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado,emite_sunat FROM negocios WHERE id=?",[req.params.id]);
     res.json({ok:true,negocio:rows[0]});
   }catch(e){res.status(500).json({error:e.message})}
 });
