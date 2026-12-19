@@ -1,4 +1,5 @@
 const {emitirSunat,emitirNotaCredito}=require('./sunat');
+const crypto=require('crypto');
 const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
@@ -27,6 +28,11 @@ async function crearColumnasPlan(){
   console.log('✅ Columnas del plan listas');
 }
 crearColumnasPlan();
+async function crearTokenComprobante(){
+ try{await pool.query("ALTER TABLE ventas ADD COLUMN token VARCHAR(32)")}catch(e){}
+ try{await pool.query("UPDATE ventas SET token=MD5(CONCAT(id,'-',RAND(),'-',NOW())) WHERE token IS NULL")}catch(e){}
+}
+crearTokenComprobante();
 app.use(express.static(path.join(__dirname, '../frontend')));
 app.get('/', (req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html')));
 app.get('/api/categorias', async (req,res)=>{
@@ -125,7 +131,9 @@ if(sunat){
   [sunat.serie||null,sunat.correlativo||null,sunat.codigo||null,sunat.descripcion||sunat.error||null,sunat.codigo==='0'?'ACEPTADO':(sunat.error?'ERROR':'OBSERVADO'),venta.insertId]);
 }
 await conn.commit();
-    console.log('CERTLEN>>>',(process.env.CERT_P12_BASE64||'').length);console.log('SUNAT>>>',JSON.stringify(sunat));res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto,sunat});
+    const token=crypto.randomBytes(8).toString('hex');
+    try{await pool.query("UPDATE ventas SET token=? WHERE id=?",[token,venta.insertId])}catch(e){}
+    console.log('SUNAT>>>',JSON.stringify(sunat));res.json({venta_id:venta.insertId,total,subtotal:subtotalTotal,igv:igvTotal,vuelto,sunat,token});
   }catch(e){await conn.rollback();res.status(400).json({error:e.message})}
   finally{conn.release()}
 });
@@ -137,6 +145,8 @@ app.get('/api/ventas/:id', async (req,res)=>{
   try{
     const [v]=await pool.query('SELECT * FROM ventas WHERE id=?',[req.params.id]);
     if(!v.length) return res.status(404).json({error:'No encontrada'});
+    const esDuenoVenta=req.query.negocio_id&&Number(req.query.negocio_id)===Number(v[0].negocio_id);
+    if(!esDuenoVenta&&(!v[0].token||req.query.t!==v[0].token)) return res.status(403).json({error:'Link no válido'});
     const [items]=await pool.query('SELECT dv.*,p.nombre FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id WHERE dv.venta_id=?',[req.params.id]);
     res.json({venta:v[0],items});
   }catch(e){res.status(500).json({error:e.message})}
