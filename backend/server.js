@@ -1,4 +1,4 @@
-const {emitirSunat}=require('./sunat');
+const {emitirSunat,emitirNotaCredito}=require('./sunat');
 const express = require('express');
 const mysql = require('mysql2/promise');
 const cors = require('cors');
@@ -106,7 +106,7 @@ app.post('/api/ventas', async (req,res)=>{
     let sunat=null;
 if(['boleta','factura'].includes(String(tipo_comprobante).toLowerCase())){
  try{
-  await conn.query("CREATE TABLE IF NOT EXISTS sunat_correlativos(tipo VARCHAR(20) PRIMARY KEY,ultimo INT NOT NULL)");
+  await conn.query("CREATE TABLE IF NOT EXISTS sunat_correlativos(tipo VARCHAR(30) PRIMARY KEY,ultimo INT NOT NULL)");
   await conn.query("INSERT IGNORE INTO sunat_correlativos VALUES('boleta',2),('factura',0)");
   await conn.query("UPDATE sunat_correlativos SET ultimo=ultimo+1 WHERE tipo=?",[tipo_comprobante]);
   const [[c]]=await conn.query("SELECT ultimo FROM sunat_correlativos WHERE tipo=?",[tipo_comprobante]);
@@ -215,8 +215,38 @@ app.delete('/api/gastos/:id',async(req,res)=>{try{await pool.query("DELETE FROM 
 app.get('/api/ganancias',async(req,res)=>{try{const negocio_id=req.query.negocio_id||1;const [rows]=await pool.query(`SELECT p.id,p.nombre,p.precio_compra,p.precio_venta,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad ELSE 0 END),0) as vendidos,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad*dv.precio_unitario ELSE 0 END),0) as ingreso,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad*p.precio_compra ELSE 0 END),0) as costo,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad*(dv.precio_unitario-p.precio_compra) ELSE 0 END),0) as ganancia FROM productos p LEFT JOIN detalle_ventas dv ON dv.producto_id=p.id LEFT JOIN ventas v ON v.id=dv.venta_id AND MONTH(v.fecha)=MONTH(CURDATE()) AND YEAR(v.fecha)=YEAR(CURDATE()) WHERE p.negocio_id=? AND p.activo=1 GROUP BY p.id ORDER BY ganancia DESC`,[negocio_id]);res.json(rows)}catch(e){res.status(500).json({error:e.message})}});
 // ===== CIERRE DE CAJA =====
 app.get('/api/cierre',async(req,res)=>{try{const negocio_id=req.query.negocio_id||1,fecha=req.query.fecha||null;const [porMetodo]=await pool.query("SELECT metodo_pago,COUNT(*) as cantidad,COALESCE(SUM(total),0) as monto FROM ventas WHERE negocio_id=? AND DATE(fecha)=COALESCE(?,CURDATE()) GROUP BY metodo_pago",[negocio_id,fecha]);const [total]=await pool.query("SELECT COUNT(*) as cantidad,COALESCE(SUM(total),0) as monto FROM ventas WHERE negocio_id=? AND DATE(fecha)=COALESCE(?,CURDATE())",[negocio_id,fecha]);const [gastos]=await pool.query("SELECT COALESCE(SUM(monto),0) as monto FROM gastos WHERE negocio_id=? AND fecha=COALESCE(?,CURDATE())",[negocio_id,fecha]);res.json({porMetodo,total:total[0],gastosHoy:Number(gastos[0].monto)})}catch(e){res.status(500).json({error:e.message})}});
-// ===== ANULAR VENTA =====
-app.delete('/api/ventas/:id',async(req,res)=>{const conn=await pool.getConnection();try{await conn.beginTransaction();const [v]=await conn.query("SELECT * FROM ventas WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);if(!v.length)throw new Error('No es tu venta');const [items]=await conn.query("SELECT * FROM detalle_ventas WHERE venta_id=?",[req.params.id]);for(const it of items)await conn.query("UPDATE productos SET stock=stock+? WHERE id=?",[it.cantidad,it.producto_id]);await conn.query("DELETE FROM detalle_ventas WHERE venta_id=?",[req.params.id]);await conn.query("DELETE FROM ventas WHERE id=?",[req.params.id]);await conn.commit();res.json({ok:true})}catch(e){await conn.rollback();res.status(400).json({error:e.message})}finally{conn.release()}});
+// ===== ANULAR VENTA + NOTA DE CREDITO SUNAT =====
+app.delete('/api/ventas/:id',async(req,res)=>{
+ const conn=await pool.getConnection();
+ try{
+  await conn.beginTransaction();
+  const [v]=await conn.query("SELECT * FROM ventas WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);
+  if(!v.length)throw new Error('No es tu venta');
+  const venta=v[0];
+  const [items]=await conn.query("SELECT dv.*,p.nombre,p.tipo_igv FROM detalle_ventas dv JOIN productos p ON p.id=dv.producto_id WHERE dv.venta_id=?",[req.params.id]);
+  let nota=null;
+  if(venta.sunat_serie&&venta.sunat_estado==='ACEPTADO'){
+   await conn.query("CREATE TABLE IF NOT EXISTS sunat_correlativos(tipo VARCHAR(30) PRIMARY KEY,ultimo INT NOT NULL)");
+   const tipoNC='nota_'+venta.tipo_comprobante;
+   await conn.query("INSERT IGNORE INTO sunat_correlativos VALUES(?,0)",[tipoNC]);
+   await conn.query("UPDATE sunat_correlativos SET ultimo=ultimo+1 WHERE tipo=?",[tipoNC]);
+   const [[c]]=await conn.query("SELECT ultimo FROM sunat_correlativos WHERE tipo=?",[tipoNC]);
+   const itemsSunat=items.map(it=>{
+    const imp=it.cantidad*it.precio_unitario,g=it.tipo_igv==='gravado';
+    return {nombre:it.nombre,cantidad:it.cantidad,precio_unitario:it.precio_unitario,base:g?imp/1.18:imp,igv:g?imp-imp/1.18:0,tipo_igv:it.tipo_igv};
+   });
+   nota=await emitirNotaCredito({tipo_original:venta.tipo_comprobante,serie_original:venta.sunat_serie,correlativo_original:venta.sunat_correlativo,correlativo:c.ultimo,cliente_doc:venta.cliente_doc,cliente_nombre:venta.cliente_nombre,subtotal:Number(venta.subtotal),igv:Number(venta.igv),total:Number(venta.total),items:itemsSunat});
+   console.log('NOTA CREDITO>>>',JSON.stringify(nota));
+   if(nota.codigo!=='0')throw new Error('SUNAT no aceptó la nota de crédito: '+(nota.descripcion||nota.codigo));
+  }
+  for(const it of items)await conn.query("UPDATE productos SET stock=stock+? WHERE id=?",[it.cantidad,it.producto_id]);
+  await conn.query("DELETE FROM detalle_ventas WHERE venta_id=?",[req.params.id]);
+  await conn.query("DELETE FROM ventas WHERE id=?",[req.params.id]);
+  await conn.commit();
+  res.json({ok:true,nota});
+ }catch(e){await conn.rollback();res.status(400).json({error:e.message})}
+ finally{conn.release()}
+});
 // ===== IMPORTAR PRODUCTOS =====
 app.post('/api/productos/importar',async(req,res)=>{
   const {negocio_id,productos}=req.body;
