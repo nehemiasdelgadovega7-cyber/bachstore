@@ -42,6 +42,20 @@ app.put('/api/negocios/:id/facturacion',async(req,res)=>{
  await pool.query("UPDATE negocios SET ruc=?,razon_social=?,direccion=? WHERE id=?",[ruc||null,razon_social||null,direccion||null,req.params.id]);
  res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}
 });
+async function crearFiadosYape(){
+ for(const sql of ["ALTER TABLE negocios ADD COLUMN yape_numero VARCHAR(20)","ALTER TABLE negocios ADD COLUMN yape_nombre VARCHAR(100)","ALTER TABLE negocios ADD COLUMN yape_qr LONGTEXT"]){try{await pool.query(sql)}catch(e){}}
+ try{await pool.query("CREATE TABLE IF NOT EXISTS fiados (id INT AUTO_INCREMENT PRIMARY KEY,negocio_id INT,nombre VARCHAR(100),telefono VARCHAR(20),monto DECIMAL(10,2),pagado DECIMAL(10,2) DEFAULT 0,detalle VARCHAR(200),creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP)")}catch(e){}
+}
+crearFiadosYape();
+app.put('/api/negocios/:id/yape',async(req,res)=>{
+ try{const {yape_numero,yape_nombre,yape_qr}=req.body;
+ await pool.query("UPDATE negocios SET yape_numero=?,yape_nombre=?,yape_qr=? WHERE id=?",[yape_numero||null,yape_nombre||null,yape_qr||null,req.params.id]);
+ res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}
+});
+app.get('/api/fiados',async(req,res)=>{try{const [rows]=await pool.query("SELECT * FROM fiados WHERE negocio_id=? ORDER BY id DESC",[req.query.negocio_id]);res.json(rows)}catch(e){res.status(500).json({error:e.message})}});
+app.post('/api/fiados',async(req,res)=>{try{const {negocio_id,nombre,telefono,monto,detalle}=req.body;const [r]=await pool.query("INSERT INTO fiados (negocio_id,nombre,telefono,monto,detalle) VALUES (?,?,?,?,?)",[negocio_id,nombre,telefono||null,monto,detalle||null]);res.json({id:r.insertId})}catch(e){res.status(500).json({error:e.message})}});
+app.put('/api/fiados/:id/abonar',async(req,res)=>{try{await pool.query("UPDATE fiados SET pagado=pagado+? WHERE id=? AND negocio_id=?",[req.body.monto,req.params.id,req.body.negocio_id]);res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}});
+app.delete('/api/fiados/:id',async(req,res)=>{try{await pool.query("DELETE FROM fiados WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}});
 app.use(express.static(path.join(__dirname, '../frontend')));
 app.get('/', (req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html')));
 app.get('/api/categorias', async (req,res)=>{
@@ -183,7 +197,7 @@ app.post('/api/login', async (req,res)=>{
     const [rows]=await pool.query("SELECT *,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence_txt FROM negocios WHERE email=? AND password=? AND activo=1",[email,password]);
     if(!rows.length) return res.status(401).json({error:'Correo o contraseña incorrectos'});
     const n=rows[0];
-    res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0)}});
+    res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0),yape_numero:n.yape_numero||'',yape_nombre:n.yape_nombre||'',yape_qr:n.yape_qr||''}});
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.post('/api/negocios', async (req,res)=>{
@@ -230,17 +244,13 @@ app.get('/api/dashboard/stats', async (req,res)=>{
     res.json({ventasHoy:ventasHoy[0],ventasMes:ventasMes[0],bajoStock,top,ultimas});
   }catch(e){res.status(500).json({error:e.message})}
 });
-// ===== GASTOS =====
 async function crearTablaGastos(){try{await pool.query(`CREATE TABLE IF NOT EXISTS gastos (id INT AUTO_INCREMENT PRIMARY KEY,negocio_id INT,concepto VARCHAR(150),categoria VARCHAR(50),monto DECIMAL(10,2),fecha DATE,creado TIMESTAMP DEFAULT CURRENT_TIMESTAMP)`);console.log('✅ Tabla gastos lista')}catch(e){console.log(e.message)}}
 crearTablaGastos();
 app.get('/api/gastos',async(req,res)=>{try{const [rows]=await pool.query("SELECT *,DATE_FORMAT(fecha,'%Y-%m-%d') as fecha_txt FROM gastos WHERE negocio_id=? ORDER BY fecha DESC,id DESC LIMIT 100",[req.query.negocio_id||1]);res.json(rows)}catch(e){res.status(500).json({error:e.message})}});
 app.post('/api/gastos',async(req,res)=>{try{const {negocio_id,concepto,categoria,monto,fecha}=req.body;if(!concepto||!monto)return res.status(400).json({error:'Falta concepto y monto'});const [r]=await pool.query("INSERT INTO gastos (negocio_id,concepto,categoria,monto,fecha) VALUES (?,?,?,?,COALESCE(?,CURDATE()))",[negocio_id,concepto,categoria||'Otro',monto,fecha||null]);res.json({id:r.insertId})}catch(e){res.status(500).json({error:e.message})}});
 app.delete('/api/gastos/:id',async(req,res)=>{try{await pool.query("DELETE FROM gastos WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}});
-// ===== GANANCIA POR PRODUCTO =====
 app.get('/api/ganancias',async(req,res)=>{try{const negocio_id=req.query.negocio_id||1;const [rows]=await pool.query(`SELECT p.id,p.nombre,p.precio_compra,p.precio_venta,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad ELSE 0 END),0) as vendidos,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad*dv.precio_unitario ELSE 0 END),0) as ingreso,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad*p.precio_compra ELSE 0 END),0) as costo,COALESCE(SUM(CASE WHEN v.id IS NOT NULL THEN dv.cantidad*(dv.precio_unitario-p.precio_compra) ELSE 0 END),0) as ganancia FROM productos p LEFT JOIN detalle_ventas dv ON dv.producto_id=p.id LEFT JOIN ventas v ON v.id=dv.venta_id AND MONTH(v.fecha)=MONTH(CURDATE()) AND YEAR(v.fecha)=YEAR(CURDATE()) WHERE p.negocio_id=? AND p.activo=1 GROUP BY p.id ORDER BY ganancia DESC`,[negocio_id]);res.json(rows)}catch(e){res.status(500).json({error:e.message})}});
-// ===== CIERRE DE CAJA =====
 app.get('/api/cierre',async(req,res)=>{try{const negocio_id=req.query.negocio_id||1,fecha=req.query.fecha||null;const [porMetodo]=await pool.query("SELECT metodo_pago,COUNT(*) as cantidad,COALESCE(SUM(total),0) as monto FROM ventas WHERE negocio_id=? AND DATE(fecha)=COALESCE(?,CURDATE()) GROUP BY metodo_pago",[negocio_id,fecha]);const [total]=await pool.query("SELECT COUNT(*) as cantidad,COALESCE(SUM(total),0) as monto FROM ventas WHERE negocio_id=? AND DATE(fecha)=COALESCE(?,CURDATE())",[negocio_id,fecha]);const [gastos]=await pool.query("SELECT COALESCE(SUM(monto),0) as monto FROM gastos WHERE negocio_id=? AND fecha=COALESCE(?,CURDATE())",[negocio_id,fecha]);res.json({porMetodo,total:total[0],gastosHoy:Number(gastos[0].monto)})}catch(e){res.status(500).json({error:e.message})}});
-// ===== ANULAR VENTA + NOTA DE CREDITO SUNAT =====
 app.delete('/api/ventas/:id',async(req,res)=>{
  const conn=await pool.getConnection();
  try{
@@ -272,7 +282,6 @@ app.delete('/api/ventas/:id',async(req,res)=>{
  }catch(e){await conn.rollback();res.status(400).json({error:e.message})}
  finally{conn.release()}
 });
-// ===== IMPORTAR PRODUCTOS =====
 app.post('/api/productos/importar',async(req,res)=>{
   const {negocio_id,productos}=req.body;
   if(!Array.isArray(productos)||!productos.length)return res.status(400).json({error:'Sin productos'});
