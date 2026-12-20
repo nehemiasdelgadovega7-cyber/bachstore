@@ -149,5 +149,6 @@ function renderFiados(){let a=obtenerFiados().filter(x=>saldo(x)>0);totalFiados.
 function guardarFiados(f){let x=f[0];if(x&&x.id>1000000000000)crearFiado(x.nombre,x.telefono,x.monto,x.detalle)}
 async function cargarNegocios(){try{listaNegocios=await(await fetch('/api/negocios?admin_email='+encodeURIComponent(negocio.email))).json()}catch(e){listaNegocios=[]}if(!Array.isArray(listaNegocios))listaNegocios=[]}
 document.querySelectorAll('p').forEach(p=>{if(p.innerText.includes('BachStore2026'))p.remove()});
-setInterval(()=>{if(window.negocio&&negocio&&negocio.id&&!fiadosCargados)cargarFiados()},1000);
+setInterval(()=>{if(window.negocio&&negocio&&negocio.id&&!fiadosCargados)cargarFiados()},1000);async function descargarRespaldo(){let r=await fetch('/api/respaldo?negocio_id='+negocio.id);if(!r.ok)return toast('Error respaldo');let d=await r.json();let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));a.download='respaldo-bachstore-'+new Date().toISOString().slice(0,10)+'.json';a.click();toast('📦 Respaldo descargado')}
+let btnResp=document.createElement('button');btnResp.innerText='📦 Respaldo';btnResp.style.cssText='position:fixed;left:14px;bottom:86px;z-index:90;border:none;padding:13px 18px;border-radius:20px;font-weight:900;background:#111;color:#FFD700;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer';btnResp.onclick=descargarRespaldo;document.body.appendChild(btnResp);
 </script></body></html>

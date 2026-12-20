@@ -312,5 +312,6 @@ app.post('/api/productos/importar',async(req,res)=>{
   }
   res.json({ok:true,creados,actualizados,errores});
 });
+app.get('/api/respaldo',async(req,res)=>{try{const id=req.query.negocio_id;if(!id)return res.status(400).json({error:'Falta negocio'});const q=async(sql)=>{try{const [r]=await pool.query(sql,[id]);return r}catch(e){return[]}};res.json({fecha:new Date().toISOString(),negocio_id:id,productos:await q("SELECT * FROM productos WHERE negocio_id=?"),categorias:await q("SELECT * FROM categorias WHERE negocio_id=?"),ventas:await q("SELECT * FROM ventas WHERE negocio_id=?"),clientes:await q("SELECT * FROM clientes WHERE negocio_id=?"),fiados:await q("SELECT * FROM fiados WHERE negocio_id=?"),gastos:await q("SELECT * FROM gastos WHERE negocio_id=?")})}catch(e){res.status(500).json({error:e.message})}});
 const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
