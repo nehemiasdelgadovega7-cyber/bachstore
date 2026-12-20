@@ -492,4 +492,19 @@ importarArchivo=async function(e){
  }catch(err){resultadoImportar.innerText='🔴 '+err.message}
  e.target.value='';
 };
+</script><script>
+// Botón convertir categoría en marca
+const _filaClasif=filaClasif;
+filaClasif=function(nombre,id,tipo,activa){
+ let html=_filaClasif(nombre,id,tipo,activa);
+ if(tipo=='categoria')html=html.replace('</div>',`<button onclick="convertirMarca(${id},'${nombre.replace(/'/g,"\\'")}')" title="Pasar a Marca" style="width:auto!important;padding:7px 10px!important;margin:0;background:#E8F7EE">🔄🏷️</button></div>`);
+ return html;
+};
+async function convertirMarca(id,nombre){
+ if(!confirm('"'+nombre+'" pasará a Marcas y sus productos se mueven con ella. ¿Seguro?'))return;
+ let r=await fetch('/api/categorias/'+id+'/convertir-marca',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({negocio_id:negocio.id})}),d=await r.json().catch(()=>({}));
+ if(!r.ok)return toast(d.error||'Error');
+ toast('🏷️ '+nombre+' ahora es marca · '+d.movidos+' productos movidos');
+ catSelId=null;await abrirClasificacion();
+}
 </script></body></html>

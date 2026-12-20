@@ -470,5 +470,22 @@ ${inventario}`;
   res.json({ok:true,respuesta});
  }catch(e){res.status(500).json({error:e.message})}
 });
-const PORT=process.env.PORT||3001;
+// Convertir una categoría en marca, moviendo sus productos
+app.post('/api/categorias/:id/convertir-marca',async(req,res)=>{
+ try{
+  const negocio_id=req.body.negocio_id;
+  const [[cat]]=await pool.query("SELECT * FROM categorias WHERE id=? AND negocio_id=? AND padre_id IS NULL",[req.params.id,negocio_id]);
+  if(!cat) return res.status(404).json({error:'No es tu categoría'});
+  let [[marca]]=await pool.query("SELECT id FROM marcas WHERE nombre=? AND negocio_id=? AND activo=1",[cat.nombre,negocio_id]);
+  if(!marca){const [r]=await pool.query("INSERT INTO marcas (nombre,negocio_id) VALUES (?,?)",[cat.nombre,negocio_id]);marca={id:r.insertId}}
+  const [hijas]=await pool.query("SELECT id FROM categorias WHERE padre_id=? AND negocio_id=?",[cat.id,negocio_id]);
+  let movidos=0;
+   for(const h of hijas){const [u]=await pool.query("UPDATE productos SET marca_id=?,categoria_id=NULL WHERE categoria_id=? AND negocio_id=?",[marca.id,h.id,negocio_id]);movidos+=u.affectedRows}
+  const [u]=await pool.query("UPDATE productos SET marca_id=?,categoria_id=NULL WHERE categoria_id=? AND negocio_id=?",[marca.id,cat.id,negocio_id]);
+  movidos+=u.affectedRows;
+  await pool.query("DELETE FROM categorias WHERE padre_id=? AND negocio_id=?",[cat.id,negocio_id]);
+  await pool.query("DELETE FROM categorias WHERE id=? AND negocio_id=?",[cat.id,negocio_id]);
+  res.json({ok:true,movidos});
+ }catch(e){res.status(500).json({error:e.message})}
+});const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
