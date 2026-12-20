@@ -18,6 +18,19 @@ const pool = mysql.createPool({
 const DUENO_EMAIL = 'admin@bachstore.com';
 function hashClave(p){let s=crypto.randomBytes(16).toString('hex');return 'scrypt$'+s+'$'+crypto.scryptSync(String(p),s,64).toString('hex')}
 function verificarClave(p,g){if(!String(g).startsWith('scrypt$'))return String(p)===String(g);let[,s,h]=g.split('$');return crypto.timingSafeEqual(Buffer.from(h,'hex'),crypto.scryptSync(String(p),s,64))}
+function crearToken(n){let p=n.id+'|'+n.email+'|'+(Date.now()+30*24*3600*1000);return Buffer.from(p).toString('base64url')+'.'+crypto.createHmac('sha256',process.env.DB_PASSWORD||'bach').update(p).digest('base64url')}
+function leerToken(t){try{let[p,s]=String(t).split('.');p=Buffer.from(p,'base64url').toString();if(crypto.createHmac('sha256',process.env.DB_PASSWORD||'bach').update(p).digest('base64url')!==s)return null;let[id,email,exp]=p.split('|');if(Date.now()>Number(exp))return null;return{id:Number(id),email}}catch(e){return null}}
+app.use('/api',(req,res,next)=>{
+ if(req.path==='/login'||(req.path==='/negocios'&&req.method==='POST')||(req.method==='GET'&&/^\/ventas\/\d+$/.test(req.path)))return next();
+ let u=leerToken((req.headers.authorization||'').replace('Bearer ',''));
+ if(!u)return res.status(401).json({error:'Sesión vencida, entra otra vez'});
+ req.usuario=u;
+ let nid=req.query.negocio_id||(req.body&&req.body.negocio_id);
+ if(u.email.toLowerCase()!==DUENO_EMAIL&&nid&&Number(nid)!==u.id)return res.status(403).json({error:'No es tu negocio'});
+ let m=req.path.match(/^\/negocios\/(\d+)\//);
+ if(u.email.toLowerCase()!==DUENO_EMAIL&&m&&Number(m[1])!==u.id)return res.status(403).json({error:'No es tu negocio'});
+ next();
+});
 pool.query("ALTER TABLE negocios MODIFY password VARCHAR(255)").catch(()=>{});
 async function crearColumnasPlan(){
   const columnas = [
@@ -205,7 +218,7 @@ app.post('/api/login', async (req,res)=>{
     delete intentosLogin[llave];
     if(!String(rows[0].password).startsWith('scrypt$'))pool.query("UPDATE negocios SET password=? WHERE id=?",[hashClave(password),rows[0].id]).catch(()=>{});
     const n=rows[0];
-    res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0),yape_numero:n.yape_numero||'',yape_nombre:n.yape_nombre||'',yape_qr:n.yape_qr||''}});
+    res.json({ok:true,negocio:{token:crearToken(n),id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0),yape_numero:n.yape_numero||'',yape_nombre:n.yape_nombre||'',yape_qr:n.yape_qr||''}});
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.post('/api/negocios', async (req,res)=>{
