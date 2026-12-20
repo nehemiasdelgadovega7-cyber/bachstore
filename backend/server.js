@@ -194,11 +194,15 @@ app.delete('/api/clientes/:id', async (req,res)=>{
   try{await pool.query("DELETE FROM clientes WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);res.json({ok:true})}
   catch(e){res.status(500).json({error:e.message})}
 });
+const intentosLogin={};
 app.post('/api/login', async (req,res)=>{
   const {email,password}=req.body;
+  const llave=(email||'')+'|'+req.ip, ahora=Date.now();
+  if(intentosLogin[llave]&&intentosLogin[llave].hasta>ahora) return res.status(429).json({error:'Muchos intentos, espera 5 minutos'});
   try{
     const [rows]=await pool.query("SELECT *,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence_txt FROM negocios WHERE email=? AND activo=1",[email]);
-    if(!rows.length||!verificarClave(password,rows[0].password)) return res.status(401).json({error:'Correo o contraseña incorrectos'});
+    if(!rows.length||!verificarClave(password,rows[0].password)){let i=intentosLogin[llave]||{n:0,hasta:0};i.n++;if(i.n>=5){i.hasta=ahora+5*60*1000;i.n=0}intentosLogin[llave]=i;return res.status(401).json({error:'Correo o contraseña incorrectos'});}
+    delete intentosLogin[llave];
     if(!String(rows[0].password).startsWith('scrypt$'))pool.query("UPDATE negocios SET password=? WHERE id=?",[hashClave(password),rows[0].id]).catch(()=>{});
     const n=rows[0];
     res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0),yape_numero:n.yape_numero||'',yape_nombre:n.yape_nombre||'',yape_qr:n.yape_qr||''}});
@@ -207,6 +211,9 @@ app.post('/api/login', async (req,res)=>{
 app.post('/api/negocios', async (req,res)=>{
   const {nombre_negocio,dueno,email,password,telefono,tipo_negocio}=req.body;
   try{
+    if(!email||!password||String(password).length<6) return res.status(400).json({error:'Correo y clave de mínimo 6'});
+    const [existe]=await pool.query("SELECT id FROM negocios WHERE email=?",[email]);
+    if(existe.length) return res.status(400).json({error:'Ese correo ya tiene un negocio, inicia sesión'});
     const [r]=await pool.query("INSERT INTO negocios (nombre_negocio,dueno,email,password,telefono,tipo_negocio,plan_precio,plan_vence,bloqueado) VALUES (?,?,?,?,?,?,30,DATE_ADD(CURDATE(),INTERVAL 30 DAY),0)",
     [nombre_negocio,dueno,email,hashClave(password),telefono||null,tipo_negocio||'general']);
     const plantillas={bodega:['Bebidas','Snacks','Lácteos','Abarrotes','Limpieza'],ropa:['Polos','Pantalones','Casacas','Zapatillas','Accesorios'],celulares:['Celulares','Accesorios','Fundas','Cargadores','Repuestos'],comida:['Platos','Bebidas','Postres','Combos','Extras'],ferreteria:['Herramientas','Pinturas','Tornillos','Eléctricos','Plomería'],farmacia:['Medicinas','Vitaminas','Cuidado Personal','Bebés','Primeros Auxilios'],general:['General','Ofertas','Nuevos']};
