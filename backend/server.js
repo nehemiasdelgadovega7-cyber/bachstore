@@ -236,7 +236,7 @@ app.post('/api/negocios', async (req,res)=>{
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.get('/api/negocios', async (req,res)=>{
-  if((req.query.admin_email||'').toLowerCase()!==DUENO_EMAIL) return res.status(403).json({error:'Solo el dueño'});
+  if(req.usuario.email.toLowerCase()!==DUENO_EMAIL) return res.status(403).json({error:'Solo el dueño'});
   try{
     const [rows]=await pool.query("SELECT id,nombre_negocio,dueno,email,telefono,activo,fecha_registro,tipo_negocio,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado,ruc,razon_social,emite_sunat FROM negocios ORDER BY id DESC");
     res.json(rows);
@@ -244,8 +244,8 @@ app.get('/api/negocios', async (req,res)=>{
 });
 app.put('/api/negocios/:id/plan', async (req,res)=>{
   try{
-    const {admin_email,plan_precio,plan_vence,bloqueado,renovar,emite_sunat}=req.body;
-    if((admin_email||'').toLowerCase()!==DUENO_EMAIL) return res.status(403).json({error:'Solo el dueño'});
+    const {plan_precio,plan_vence,bloqueado,renovar,emite_sunat}=req.body;
+    if(req.usuario.email.toLowerCase()!==DUENO_EMAIL) return res.status(403).json({error:'Solo el dueño'});
     if(emite_sunat!==undefined){
       await pool.query("UPDATE negocios SET emite_sunat=? WHERE id=?",[emite_sunat?1:0,req.params.id]);
     }else if(renovar){
