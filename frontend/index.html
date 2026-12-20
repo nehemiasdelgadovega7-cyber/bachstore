@@ -340,4 +340,156 @@ document.getElementById('btnMicroGemini').onclick=escucharGemini;
 document.getElementById('btnEnviarGemini').onclick=()=>{let i=document.getElementById('textoGemini');preguntarGemini(i.value);i.value=''};
 document.getElementById('textoGemini').onkeydown=e=>{if(e.key==='Enter')document.getElementById('btnEnviarGemini').click()};
 document.getElementById('btnCerrarGemini').onclick=()=>{panelGemini.style.display='none';try{speechSynthesis.cancel()}catch(e){}};
+</script><script>
+// ===== CLASIFICACIÓN: Categorías, Subcategorías y Marcas =====
+let marcasGlobal=[],catSelId=null;
+// Borrar la clave de admin visible en el login
+document.querySelectorAll('p').forEach(p=>{if(p.innerText.includes('BachStore2026'))p.remove()});
+// Botón en el encabezado
+let btnClasif=document.createElement('button');
+btnClasif.className='btn admin';btnClasif.innerText='🏷️ Clasificación';
+btnClasif.style.cssText='background:linear-gradient(135deg,#FFD700,#FF9F00);color:#111;position:fixed;top:10px;left:10px;z-index:95';
+btnClasif.onclick=abrirClasificacion;document.body.appendChild(btnClasif);
+// Modal 3 tarjetas como la imagen
+let modalClasif=document.createElement('div');modalClasif.className='modal';modalClasif.id='modalClasificacion';
+modalClasif.innerHTML=`<div class="form" style="max-width:980px"><h2>🏷️ Clasificación de mi negocio</h2>
+<p style="color:#666;font-size:13px">Cada negocio crea las suyas. Toca una categoría para ver sus subcategorías.</p>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:12px">
+<div style="background:#F6F4FF;border-radius:18px;padding:14px"><h3>📁 Categorías</h3><div id="listaCatsPadre"></div>
+<button class="save" onclick="nuevaClasif('categoria')">+ Nueva categoría</button></div>
+<div style="background:#FFF7ED;border-radius:18px;padding:14px"><h3>📂 Subcategorías</h3><div id="listaSubs"></div>
+<button class="save" onclick="nuevaClasif('sub')">+ Nueva subcategoría</button></div>
+<div style="background:#E8F7EE;border-radius:18px;padding:14px"><h3>🏷️ Marcas</h3><div id="listaMarcas"></div>
+<button class="save" onclick="nuevaClasif('marca')">+ Nueva marca</button></div></div>
+<button class="close" onclick="modalClasificacion.style.display='none'">Cerrar</button></div>`;
+document.body.appendChild(modalClasif);
+function filaClasif(nombre,id,tipo,activa){
+ return `<div class="item" style="${activa?'background:#EDE9FE;border:2px solid #7C3AED':''}">
+ <b style="flex:1;cursor:pointer" onclick="${tipo=='categoria'?`catSelId=${id};renderClasificacion()`:''}">${nombre}</b>
+ <button onclick="editarClasif('${tipo}',${id},'${nombre.replace(/'/g,"\\'")}')" style="width:auto!important;padding:7px 10px!important;margin:0;background:#fff">✏️</button>
+ <button onclick="borrarClasif('${tipo}',${id},'${nombre.replace(/'/g,"\\'")}')" style="width:auto!important;padding:7px 10px!important;margin:0;background:#fee;color:red">🗑️</button></div>`;
+}
+async function cargarMarcas(){try{marcasGlobal=await(await fetch('/api/marcas?negocio_id='+negocio.id)).json();if(!Array.isArray(marcasGlobal))marcasGlobal=[]}catch(e){marcasGlobal=[]}}
+async function abrirClasificacion(){await cargar();await cargarMarcas();
+ let padres=catsGlobal.filter(c=>!c.padre_id);if(!catSelId&&padres.length)catSelId=padres[0].id;
+ renderClasificacion();modalClasificacion.style.display='flex'}
+function renderClasificacion(){
+ let padres=catsGlobal.filter(c=>!c.padre_id),subs=catsGlobal.filter(c=>c.padre_id==catSelId);
+ listaCatsPadre.innerHTML=padres.map(c=>filaClasif(c.nombre,c.id,'categoria',c.id==catSelId)).join('')||'Sin categorías';
+ listaSubs.innerHTML=subs.map(c=>filaClasif(c.nombre,c.id,'sub',false)).join('')||'<small>Esta categoría no tiene subcategorías</small>';
+ listaMarcas.innerHTML=marcasGlobal.map(m=>filaClasif(m.nombre,m.id,'marca',false)).join('')||'Sin marcas todavía';
+}
+async function nuevaClasif(tipo){
+ if(tipo=='sub'&&!catSelId)return toast('Primero toca una categoría');
+ let nombre=prompt(tipo=='marca'?'Nombre de la marca':tipo=='sub'?'Nombre de la subcategoría':'Nombre de la categoría');
+ if(!nombre||!nombre.trim())return;
+ let url=tipo=='marca'?'/api/marcas':'/api/categorias';
+ let body={nombre:nombre.trim(),negocio_id:negocio.id};if(tipo=='sub')body.padre_id=catSelId;
+ let r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}),d=await r.json().catch(()=>({}));
+ if(!r.ok)return toast(d.error||'Error');toast('✅ Creado');await abrirClasificacion();
+}
+async function editarClasif(tipo,id,actual){
+ let nombre=prompt('Nuevo nombre',actual);if(!nombre||!nombre.trim())return;
+ let url=(tipo=='marca'?'/api/marcas/':'/api/categorias/')+id;
+ let r=await fetch(url,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre.trim(),negocio_id:negocio.id})}),d=await r.json().catch(()=>({}));
+ if(!r.ok)return toast(d.error||'Error');toast('✏️ Editado');await abrirClasificacion();
+}
+async function borrarClasif(tipo,id,nombre){
+ if(!confirm('¿Eliminar "'+nombre+'"?'+(tipo=='categoria'?'\nSe borran también sus subcategorías y sus productos quedan sin categoría.':'')))return;
+ let url=(tipo=='marca'?'/api/marcas/':'/api/categorias/')+id+'?negocio_id='+negocio.id;
+ let r=await fetch(url,{method:'DELETE'}),d=await r.json().catch(()=>({}));
+ if(!r.ok)return toast(d.error||'Error');if(catSelId==id)catSelId=null;toast('🗑️ Eliminado');await abrirClasificacion();
+}
+// ===== Producto: categoría, subcategoría y marca en cascada =====
+let selMarca=document.createElement('select');selMarca.id='marcaProducto';
+let selSub=document.createElement('select');selSub.id='subProducto';
+categoria.insertAdjacentHTML('beforebegin','<label>Categoría</label>');
+categoria.insertAdjacentElement('afterend',selSub);
+selSub.insertAdjacentHTML('beforebegin','<label>Subcategoría</label>');
+selSub.insertAdjacentElement('afterend',selMarca);
+selMarca.insertAdjacentHTML('beforebegin','<label>Marca</label>');
+function llenarSelectsProducto(catId,marcaId){
+ let padres=catsGlobal.filter(c=>!c.padre_id);
+ let actual=catsGlobal.find(c=>c.id==catId);
+ let padreId=actual?(actual.padre_id||actual.id):(padres[0]&&padres[0].id);
+ categoria.innerHTML=padres.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+ categoria.value=padreId||'';
+ let subs=catsGlobal.filter(c=>c.padre_id==padreId);
+ selSub.innerHTML='<option value="">Sin subcategoría</option>'+subs.map(c=>`<option value="${c.id}">${c.nombre}</option>`).join('');
+ selSub.value=actual&&actual.padre_id?actual.id:'';
+ selMarca.innerHTML='<option value="">Sin marca</option>'+marcasGlobal.map(m=>`<option value="${m.id}">${m.nombre}</option>`).join('');
+ selMarca.value=marcaId||'';
+}
+categoria.onchange=()=>llenarSelectsProducto(categoria.value,selMarca.value);
+const _abrirProducto=abrirProducto;
+abrirProducto=async function(){await cargarMarcas();_abrirProducto();llenarSelectsProducto(null,null)};
+const _editarClasif=editar;
+editar=async function(id){await cargarMarcas();_editarClasif(id);let p=todosProductos.find(x=>x.id==id);llenarSelectsProducto(p?p.categoria_id:null,p?p.marca_id:null)};
+guardarProducto=async function(){
+ let r=await fetch(editandoId?'/api/productos/'+editandoId:'/api/productos',{method:editandoId?'PUT':'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre.value,categoria_id:selSub.value||categoria.value||null,marca_id:selMarca.value||null,precio_compra:compra.value,precio_venta:venta.value,stock:stock.value,stock_minimo:5,negocio_id:negocio.id,tipo_igv:tipoIgv.value,imagen:fotoTemp||imagenUrl.value,codigo_barras:codigoBarras.value||null})});
+ if(!r.ok)return toast('Error al guardar');modalProducto.style.display='none';toast('✅ Producto guardado');cargar();
+};
+// Filtros: categoría padre, subcategoría y marca
+const _cargar=cargar;
+cargar=async function(){await _cargar();await cargarMarcas();
+ let padres=catsGlobal.filter(c=>!c.padre_id);
+ cats.innerHTML='<div class="cat '+(categoriaActual=='Todos'?'active':'')+'" onclick="filtrarCat(\'Todos\',this)">Todos</div>'
+  +padres.map(c=>`<div class="cat" onclick="filtrarCat('${c.nombre.replace(/'/g,"\\'")}',this)">📁 ${c.nombre}</div>`).join('')
+  +marcasGlobal.map(m=>`<div class="cat" onclick="filtrarCat('marca:${m.nombre.replace(/'/g,"\\'")}',this)">🏷️ ${m.nombre}</div>`).join('');
+ aplicarFiltros();
+};
+aplicarFiltros=function(){
+ let t=buscarInput.value.toLowerCase();
+ let f=todosProductos.filter(p=>{
+  if(soloStockBajo&&p.stock>5)return false;
+  if(categoriaActual.startsWith('marca:')&&p.marca!=categoriaActual.slice(6))return false;
+  if(categoriaActual!='Todos'&&!categoriaActual.startsWith('marca:')&&p.categoria!=categoriaActual&&p.categoria_padre!=categoriaActual)return false;
+  if(t&&!(p.nombre.toLowerCase().includes(t)||String(p.codigo_barras||'').toLowerCase().includes(t)||String(p.marca||'').toLowerCase().includes(t)))return false;
+  return true;
+ });
+ contadorProductos.innerText='('+f.length+')';
+ grid.innerHTML=f.map(p=>`<div class="card"><div class="img">${p.imagen?`<img src="${p.imagen}">`:'🛍️'}</div><h4>${p.nombre}</h4>
+ <small>${p.categoria_padre?p.categoria_padre+' / ':''}${p.categoria||''}${p.marca?' · 🏷️ '+p.marca:''}<br>${p.codigo_barras?'#'+p.codigo_barras+' · ':''}Stock ${p.stock}</small>
+ <div class="price">S/ ${p.precio_venta}</div>
+ <button style="background:linear-gradient(135deg,#FFD700,#FF9F00)" onclick="agregar(${p.id})">⚡ Vender</button>
+ <button class="admin" style="background:#eee" onclick="editar(${p.id})">Editar</button>
+ <button class="admin" style="background:#fee;color:red" onclick="eliminar(${p.id})">🗑️</button></div>`).join('');
+};
+// Excel: marca ya no se mete como categoría
+const _buscarCol=buscarCol;
+importarArchivo=async function(e){
+ let files=[...e.target.files];if(!files.length)return;
+ resultadoImportar.innerText='⏳ Leyendo '+files.length+' archivo(s)...';
+ try{
+  let mapa={};
+  for(let file of files){
+   let buf=await file.arrayBuffer(),wb=XLSX.read(buf,{type:'array'}),filas=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''});
+   for(let f of filas){
+    if(String(_buscarCol(f,['clase'])).toUpperCase()=='SERVICIO')continue;
+    let nombre=String(_buscarCol(f,['nombre','descripcion','descripcionitem','producto','articulo','item'])).trim();
+    if(!nombre||['INGRESO MANUAL','EGRESO-','RETORNO-','ADELANTO-'].includes(nombre.toUpperCase()))continue;
+    let codigo=String(_buscarCol(f,['codigo','codigoitem','sku'])).trim();
+    let barras=String(_buscarCol(f,['codigobarras','codigobarrasitem','barcode','ean'])).trim();
+    let p={nombre,codigo_barras:barras||codigo||null,
+     categoria:String(_buscarCol(f,['categoria','familia','rubro','grupo'])).trim(),
+     subcategoria:String(_buscarCol(f,['subcategoria','subfamilia','linea'])).trim(),
+     marca:String(_buscarCol(f,['marca','fabricante'])).trim(),
+     precio_compra:num(_buscarCol(f,['compra','preciocompra','costo','costoinicialsoles','costoinicial','preciocosto'])),
+     precio_venta:num(_buscarCol(f,['venta','precioventa','precioventasoles','precio','preciopublico','pvp'])),
+     stock:Math.round(num(_buscarCol(f,['stock','cantidad','existencia','inventario','unidades'])))};
+    let clave=(codigo||nombre).toUpperCase(),antes=mapa[clave];
+    if(antes)for(let k of Object.keys(p))p[k]=p[k]||antes[k];
+    mapa[clave]=p;
+   }
+  }
+  let productos=Object.values(mapa);
+  if(!productos.length){resultadoImportar.innerText='🔴 No encontré productos';return}
+  resultadoImportar.innerText='⏳ Importando '+productos.length+' productos...';
+  let r=await fetch('/api/productos/importar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({negocio_id:negocio.id,productos})}),d=await r.json();
+  if(!r.ok)throw new Error(d.error||'Error');
+  resultadoImportar.innerHTML='✅ '+d.creados+' nuevos · '+d.actualizados+' actualizados'+(d.errores?' · 🔴 '+d.errores+' errores':'')+'<br>Categoría, subcategoría y marca separadas 🎉';
+  toast('📤 Importación lista');cargar();cargarDashboard();
+ }catch(err){resultadoImportar.innerText='🔴 '+err.message}
+ e.target.value='';
+};
 </script></body></html>

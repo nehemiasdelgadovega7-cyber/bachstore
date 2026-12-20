@@ -34,6 +34,15 @@ app.use('/api',(req,res,next)=>{
 });
 pool.query("ALTER TABLE negocios MODIFY password VARCHAR(255)").catch(()=>{});
 pool.query("ALTER TABLE categorias ADD COLUMN padre_id INT NULL").catch(()=>{});
+// ===== MARCAS =====
+async function crearMarcas(){
+ try{
+  await pool.query("CREATE TABLE IF NOT EXISTS marcas (id INT AUTO_INCREMENT PRIMARY KEY,nombre VARCHAR(100),negocio_id INT,activo TINYINT DEFAULT 1)");
+  try{await pool.query("ALTER TABLE productos ADD COLUMN marca_id INT NULL")}catch(e){}
+  console.log('✅ Marcas listas');
+ }catch(e){console.log(e.message)}
+}
+crearMarcas();
 async function crearColumnasPlan(){
   const columnas = [
     "ALTER TABLE negocios ADD COLUMN plan_precio DECIMAL(10,2) DEFAULT 30",
@@ -76,6 +85,7 @@ app.put('/api/fiados/:id/abonar',async(req,res)=>{try{await pool.query("UPDATE f
 app.delete('/api/fiados/:id',async(req,res)=>{try{await pool.query("DELETE FROM fiados WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);res.json({ok:true})}catch(e){res.status(500).json({error:e.message})}});
 app.use(express.static(path.join(__dirname, '../frontend')));
 app.get('/', (req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html')));
+// ===== CATEGORIAS Y SUBCATEGORIAS (padre_id) =====
 app.get('/api/categorias', async (req,res)=>{
   try{
     const negocio_id = req.query.negocio_id || 1;
@@ -92,12 +102,23 @@ app.post('/api/categorias', async (req,res)=>{
   try{
     const {nombre,negocio_id,padre_id}=req.body;
     if(!nombre||!String(nombre).trim()) return res.status(400).json({error:'Escribe un nombre'});
+    const [existe]=await pool.query("SELECT id FROM categorias WHERE nombre=? AND negocio_id=? AND padre_id <=> ?",[String(nombre).trim(),negocio_id,padre_id||null]);
+    if(existe.length) return res.status(400).json({error:'Ya existe con ese nombre'});
     if(padre_id){
       const [padre]=await pool.query("SELECT id FROM categorias WHERE id=? AND negocio_id=? AND padre_id IS NULL",[padre_id,negocio_id]);
       if(!padre.length) return res.status(400).json({error:'Categoría padre no válida'});
     }
     const [r]=await pool.query("INSERT INTO categorias (nombre,negocio_id,padre_id) VALUES (?,?,?)",[String(nombre).trim(),negocio_id,padre_id||null]);
     res.json({id:r.insertId});
+  }catch(e){res.status(500).json({error:e.message})}
+});
+app.put('/api/categorias/:id', async (req,res)=>{
+  try{
+    const {nombre,negocio_id}=req.body;
+    if(!nombre||!String(nombre).trim()) return res.status(400).json({error:'Escribe un nombre'});
+    const [r]=await pool.query("UPDATE categorias SET nombre=? WHERE id=? AND negocio_id=?",[String(nombre).trim(),req.params.id,negocio_id]);
+    if(!r.affectedRows) return res.status(404).json({error:'No es tu categoría'});
+    res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.delete('/api/categorias/:id', async (req,res)=>{
@@ -113,26 +134,57 @@ app.delete('/api/categorias/:id', async (req,res)=>{
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
 });
+// ===== MARCAS: crear, editar, eliminar =====
+app.get('/api/marcas',async(req,res)=>{try{const [rows]=await pool.query("SELECT * FROM marcas WHERE negocio_id=? AND activo=1 ORDER BY nombre",[req.query.negocio_id||1]);res.json(rows)}catch(e){res.status(500).json({error:e.message})}});
+app.post('/api/marcas',async(req,res)=>{
+ try{
+  const {nombre,negocio_id}=req.body;
+  if(!nombre||!String(nombre).trim()) return res.status(400).json({error:'Escribe un nombre'});
+  const [existe]=await pool.query("SELECT id FROM marcas WHERE nombre=? AND negocio_id=? AND activo=1",[String(nombre).trim(),negocio_id]);
+  if(existe.length) return res.status(400).json({error:'Esa marca ya existe'});
+  const [r]=await pool.query("INSERT INTO marcas (nombre,negocio_id) VALUES (?,?)",[String(nombre).trim(),negocio_id]);
+  res.json({id:r.insertId});
+ }catch(e){res.status(500).json({error:e.message})}
+});
+app.put('/api/marcas/:id',async(req,res)=>{
+ try{
+  const {nombre,negocio_id}=req.body;
+  if(!nombre||!String(nombre).trim()) return res.status(400).json({error:'Escribe un nombre'});
+  const [r]=await pool.query("UPDATE marcas SET nombre=? WHERE id=? AND negocio_id=?",[String(nombre).trim(),req.params.id,negocio_id]);
+  if(!r.affectedRows) return res.status(404).json({error:'No es tu marca'});
+  res.json({ok:true});
+ }catch(e){res.status(500).json({error:e.message})}
+});
+app.delete('/api/marcas/:id',async(req,res)=>{
+ try{
+  const [[c]]=await pool.query("SELECT COUNT(*) n FROM productos WHERE marca_id=? AND activo=1 AND negocio_id=?",[req.params.id,req.query.negocio_id]);
+  if(c.n) return res.status(400).json({error:'Tiene '+c.n+' productos, cámbialos de marca primero'});
+  const [r]=await pool.query("DELETE FROM marcas WHERE id=? AND negocio_id=?",[req.params.id,req.query.negocio_id]);
+  if(!r.affectedRows) return res.status(404).json({error:'No es tu marca'});
+  res.json({ok:true});
+ }catch(e){res.status(500).json({error:e.message})}
+});
+// ===== PRODUCTOS =====
 app.get('/api/productos', async (req,res)=>{
   try{
     const negocio_id=req.query.negocio_id||1;
-    const [rows]=await pool.query(`SELECT p.*,c.nombre as categoria FROM productos p LEFT JOIN categorias c ON p.categoria_id=c.id WHERE p.activo=1 AND p.negocio_id=? ORDER BY p.nombre`,[negocio_id]);
+    const [rows]=await pool.query(`SELECT p.*,c.nombre as categoria,c.padre_id,cp.nombre as categoria_padre,m.nombre as marca FROM productos p LEFT JOIN categorias c ON p.categoria_id=c.id LEFT JOIN categorias cp ON cp.id=c.padre_id LEFT JOIN marcas m ON m.id=p.marca_id WHERE p.activo=1 AND p.negocio_id=? ORDER BY p.nombre`,[negocio_id]);
     res.json(rows);
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.post('/api/productos', async (req,res)=>{
-  let {codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,negocio_id,tipo_igv,imagen}=req.body;
+  let {codigo_barras,nombre,descripcion,categoria_id,marca_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,negocio_id,tipo_igv,imagen}=req.body;
   try{
-    const [r]=await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv,imagen) VALUES (?,?,?,?,?,?,?,?,?,1,?,?,?)`,
-    [codigo_barras||null,nombre,descripcion||null,categoria_id||null,proveedor_id||null,precio_compra,precio_venta,stock,stock_minimo,negocio_id||1,tipo_igv||'gravado',imagen||null]);
+    const [r]=await pool.query(`INSERT INTO productos (codigo_barras,nombre,descripcion,categoria_id,marca_id,proveedor_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv,imagen) VALUES (?,?,?,?,?,?,?,?,?,?,1,?,?,?)`,
+    [codigo_barras||null,nombre,descripcion||null,categoria_id||null,marca_id||null,proveedor_id||null,precio_compra,precio_venta,stock,stock_minimo,negocio_id||1,tipo_igv||'gravado',imagen||null]);
     res.json({id:r.insertId});
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.put('/api/productos/:id', async (req,res)=>{
   try{
-    let {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id,negocio_id,tipo_igv,imagen,codigo_barras}=req.body;
-    const [r]=await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,tipo_igv=?,imagen=?,codigo_barras=? WHERE id=? AND negocio_id=?",
-    [nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id||null,tipo_igv||'gravado',imagen||null,codigo_barras||null,req.params.id,negocio_id]);
+    let {nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id,marca_id,negocio_id,tipo_igv,imagen,codigo_barras}=req.body;
+    const [r]=await pool.query("UPDATE productos SET nombre=?,precio_compra=?,precio_venta=?,stock=?,stock_minimo=?,categoria_id=?,marca_id=?,tipo_igv=?,imagen=?,codigo_barras=? WHERE id=? AND negocio_id=?",
+    [nombre,precio_compra,precio_venta,stock,stock_minimo,categoria_id||null,marca_id||null,tipo_igv||'gravado',imagen||null,codigo_barras||null,req.params.id,negocio_id]);
     if(!r.affectedRows) return res.status(404).json({error:'No es tu producto'});
     res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
@@ -334,29 +386,39 @@ app.post('/api/productos/importar',async(req,res)=>{
   for(const p of productos){
     try{
       if(!p.nombre)throw new Error('sin nombre');
-      let categoria_id=null;
+      let categoria_id=null,marca_id=null;
       if(p.categoria){
-        const [c]=await pool.query("SELECT id FROM categorias WHERE nombre=? AND negocio_id=?",[p.categoria,negocio_id]);
+        const [c]=await pool.query("SELECT id FROM categorias WHERE nombre=? AND negocio_id=? AND padre_id IS NULL",[p.categoria,negocio_id]);
         if(c.length)categoria_id=c[0].id;
         else{const [n]=await pool.query("INSERT INTO categorias (nombre,negocio_id) VALUES (?,?)",[p.categoria,negocio_id]);categoria_id=n.insertId;}
+        if(p.subcategoria){
+          const [s]=await pool.query("SELECT id FROM categorias WHERE nombre=? AND negocio_id=? AND padre_id=?",[p.subcategoria,negocio_id,categoria_id]);
+          if(s.length)categoria_id=s[0].id;
+          else{const [n]=await pool.query("INSERT INTO categorias (nombre,negocio_id,padre_id) VALUES (?,?,?)",[p.subcategoria,negocio_id,categoria_id]);categoria_id=n.insertId;}
+        }
+      }
+      if(p.marca){
+        const [m]=await pool.query("SELECT id FROM marcas WHERE nombre=? AND negocio_id=? AND activo=1",[p.marca,negocio_id]);
+        if(m.length)marca_id=m[0].id;
+        else{const [n]=await pool.query("INSERT INTO marcas (nombre,negocio_id) VALUES (?,?)",[p.marca,negocio_id]);marca_id=n.insertId;}
       }
       let [existe]=p.codigo_barras
         ?await pool.query("SELECT id FROM productos WHERE codigo_barras=? AND negocio_id=?",[p.codigo_barras,negocio_id])
         :await pool.query("SELECT id FROM productos WHERE nombre=? AND negocio_id=?",[p.nombre,negocio_id]);
       if(!existe.length)[existe]=await pool.query("SELECT id FROM productos WHERE nombre=? AND negocio_id=?",[p.nombre,negocio_id]);
-      const datos=[p.codigo_barras||null,p.nombre,categoria_id,Number(p.precio_compra||0),Number(p.precio_venta||0),Number(p.stock||0)];
+      const datos=[p.codigo_barras||null,p.nombre,categoria_id,marca_id,Number(p.precio_compra||0),Number(p.precio_venta||0),Number(p.stock||0)];
       if(existe.length){
-        await pool.query("UPDATE productos SET codigo_barras=?,nombre=?,categoria_id=COALESCE(?,categoria_id),precio_compra=?,precio_venta=?,stock=?,activo=1 WHERE id=? AND negocio_id=?",[...datos,existe[0].id,negocio_id]);
+        await pool.query("UPDATE productos SET codigo_barras=?,nombre=?,categoria_id=COALESCE(?,categoria_id),marca_id=COALESCE(?,marca_id),precio_compra=?,precio_venta=?,stock=?,activo=1 WHERE id=? AND negocio_id=?",[...datos,existe[0].id,negocio_id]);
         actualizados++;
       }else{
-        await pool.query("INSERT INTO productos (codigo_barras,nombre,categoria_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv) VALUES (?,?,?,?,?,?,5,1,?,'gravado')",[...datos,negocio_id]);
+        await pool.query("INSERT INTO productos (codigo_barras,nombre,categoria_id,marca_id,precio_compra,precio_venta,stock,stock_minimo,activo,negocio_id,tipo_igv) VALUES (?,?,?,?,?,?,?,?,5,1,?,'gravado')",[...datos,negocio_id]);
         creados++;
       }
     }catch(e){errores++}
   }
   res.json({ok:true,creados,actualizados,errores});
 });
-app.get('/api/respaldo',async(req,res)=>{try{const id=req.query.negocio_id;if(!id)return res.status(400).json({error:'Falta negocio'});const q=async(sql)=>{try{const [r]=await pool.query(sql,[id]);return r}catch(e){return[]}};res.json({fecha:new Date().toISOString(),negocio_id:id,productos:await q("SELECT * FROM productos WHERE negocio_id=?"),categorias:await q("SELECT * FROM categorias WHERE negocio_id=?"),ventas:await q("SELECT * FROM ventas WHERE negocio_id=?"),clientes:await q("SELECT * FROM clientes WHERE negocio_id=?"),fiados:await q("SELECT * FROM fiados WHERE negocio_id=?"),gastos:await q("SELECT * FROM gastos WHERE negocio_id=?")})}catch(e){res.status(500).json({error:e.message})}});
+app.get('/api/respaldo',async(req,res)=>{try{const id=req.query.negocio_id;if(!id)return res.status(400).json({error:'Falta negocio'});const q=async(sql)=>{try{const [r]=await pool.query(sql,[id]);return r}catch(e){return[]}};res.json({fecha:new Date().toISOString(),negocio_id:id,productos:await q("SELECT * FROM productos WHERE negocio_id=?"),categorias:await q("SELECT * FROM categorias WHERE negocio_id=?"),marcas:await q("SELECT * FROM marcas WHERE negocio_id=?"),ventas:await q("SELECT * FROM ventas WHERE negocio_id=?"),clientes:await q("SELECT * FROM clientes WHERE negocio_id=?"),fiados:await q("SELECT * FROM fiados WHERE negocio_id=?"),gastos:await q("SELECT * FROM gastos WHERE negocio_id=?")})}catch(e){res.status(500).json({error:e.message})}});
 app.put('/api/negocios/:id/clave',async(req,res)=>{
  try{
   const {actual,nueva}=req.body;
@@ -375,14 +437,15 @@ app.post('/api/gemini/preguntar',async(req,res)=>{
   const negocio_id=req.body.negocio_id||req.usuario.id;
   if(!pregunta) return res.status(400).json({error:'Pregunta vacía'});
   const [productos]=await pool.query(
-   `SELECT p.nombre,p.precio_venta,p.stock,c.nombre AS categoria,cp.nombre AS categoria_padre
+   `SELECT p.nombre,p.precio_venta,p.stock,c.nombre AS categoria,cp.nombre AS categoria_padre,m.nombre AS marca
     FROM productos p
     LEFT JOIN categorias c ON c.id=p.categoria_id
     LEFT JOIN categorias cp ON cp.id=c.padre_id
+    LEFT JOIN marcas m ON m.id=p.marca_id
     WHERE p.activo=1 AND p.negocio_id=? ORDER BY p.nombre LIMIT 500`,[negocio_id]);
   const [[neg]]=await pool.query("SELECT nombre_negocio FROM negocios WHERE id=?",[negocio_id]);
   const inventario=productos.map(p=>
-   `- ${p.nombre} | Categoría: ${p.categoria_padre?p.categoria_padre+' / ':''}${p.categoria||'Sin categoría'} | Precio: S/ ${Number(p.precio_venta).toFixed(2)} | Stock: ${p.stock}`
+   `- ${p.nombre} | Categoría: ${p.categoria_padre?p.categoria_padre+' / ':''}${p.categoria||'Sin categoría'} | Marca: ${p.marca||'Sin marca'} | Precio: S/ ${Number(p.precio_venta).toFixed(2)} | Stock: ${p.stock}`
   ).join('\n')||'Sin productos registrados';
   const sistema=`Eres el asistente de voz de la tienda "${neg?neg.nombre_negocio:'BachStore'}", en Perú. Respondes hablando, en español, corto y claro, máximo 3 frases.
 REGLAS: Solo usa el inventario de abajo, nunca inventes productos, precios ni stock. Si no hay algo, dilo y sugiere lo más parecido que sí haya. Di el precio en soles y cuántos quedan. Si stock es 0, di que está agotado. Nada de listas, asteriscos ni emojis, porque tu respuesta se lee en voz alta.
