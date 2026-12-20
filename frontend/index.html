@@ -679,7 +679,7 @@ panelProductos();setInterval(panelProductos,1000);
 </script><style>
 .stockBajo{border:2px solid #fca5a5!important}
 .avisoStock{background:#fee2e2;color:#b91c1c;font-weight:700;border-radius:8px;padding:3px 8px;font-size:11px;display:inline-block;margin:4px 0}
-#barraCarritoBach{position:fixed;left:270px;right:48%;bottom:16px;z-index:1000;box-shadow:0 10px 30px rgba(76,29,149,.35);border-radius:16px!important}
+#barraCarrito{position:fixed;left:270px;right:48%;bottom:16px;z-index:1000;box-shadow:0 10px 30px rgba(76,29,149,.35);border-radius:16px!important}
 </style>
 <script>
 // Buscador listo + Esc limpia + stock bajo + carrito flotante
@@ -702,7 +702,7 @@ panelProductos();setInterval(panelProductos,1000);
    }
   });
   let btn=[...document.querySelectorAll('button')].find(b=>b.innerText.toLowerCase().includes('carrito'));
-  if(btn){let barra=btn.parentElement;while(barra&&barra.innerText.length>80)barra=barra.parentElement;if(barra)barra.id='barraCarritoBach';}
+  if(btn){let barra=btn.parentElement;while(barra&&barra.innerText.length>80)barra=barra.parentElement;if(barra)barra.id='barraCarrito';}
  }
  mejoras();setInterval(mejoras,1000);
 })();
