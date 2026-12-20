@@ -587,4 +587,38 @@ function elegirMarcaFiltro(id){window.marcaActual=(window.marcaActual==id?null:i
   }
  },400);
 })();
+</script><style>
+body{margin-left:252px!important}
+#menuBach{position:fixed;left:0;top:0;bottom:0;width:232px;overflow-y:auto;background:linear-gradient(180deg,#2e1065,#4c1d95 60%,#1e1b4b);padding:20px 14px;z-index:999;box-shadow:4px 0 24px rgba(46,16,101,.35)}
+#menuBach .logo{color:#fff;font-size:24px;font-weight:800;margin:2px 6px 18px}
+#menuBach h5{color:#fbbf24;font-size:11px;text-transform:uppercase;letter-spacing:.08em;margin:18px 6px 8px}
+#menuBach button{display:block;width:100%;text-align:left;margin:0 0 7px!important;padding:11px 14px!important;border-radius:12px!important;border:0!important;background:rgba(255,255,255,.10)!important;color:#fff!important;font-weight:600;cursor:pointer;position:static!important}
+#menuBach button:hover{background:linear-gradient(135deg,#7c3aed,#f59e0b)!important}
+@media(max-width:800px){body{margin-left:0!important}#menuBach{position:static;width:auto}}
+</style>
+<script>
+// Menú izquierdo: agrupa los botones que ya existían
+(function(){
+ let grupos={
+  '💰 Ventas y caja':['Ventas','Caja','Facturación','Ganancias','Gastos'],
+  '📦 Productos':['Producto','Entrada','Excel','Respaldo'],
+  '👥 Clientes':['Clientes','Fiados','Mi Yape'],
+  '🏪 Mi tienda':['App','Alquiler','Cajero','Clave','Clasificación','Preguntar','Salir']
+ };
+ let menu=document.createElement('div');menu.id='menuBach';
+ menu.innerHTML='<div class="logo">🅱️ BachStore ✨</div>';
+ document.body.appendChild(menu);
+ let usados=new Set();
+ Object.entries(grupos).forEach(function(par){
+  let titulo=document.createElement('h5');titulo.textContent=par[0];menu.appendChild(titulo);
+  par[1].forEach(function(nombre){
+   let b=[...document.querySelectorAll('button')].find(x=>!usados.has(x)&&x.innerText.trim().toLowerCase().includes(nombre.toLowerCase()));
+   if(b){usados.add(b);menu.appendChild(b);}
+  });
+ });
+ // Esconder la barra morada de arriba si quedó vacía
+ document.querySelectorAll('header,div').forEach(function(e){
+  if(e.id!='menuBach'&&e.innerText&&e.innerText.includes('BachStore')&&e.querySelectorAll('button').length==0&&e.children.length<4)e.style.display='none';
+ });
+})();
 </script></body></html>
