@@ -431,19 +431,37 @@ guardarProducto=async function(){
 };
 // Filtros: categoría padre, subcategoría y marca
 const _cargar=cargar;
+let subActualNombre=null,marcaActualNombre=null,_catAnterior='Todos';
 cargar=async function(){await _cargar();await cargarMarcas();
  let padres=catsGlobal.filter(c=>!c.padre_id);
  cats.innerHTML='<div class="cat '+(categoriaActual=='Todos'?'active':'')+'" onclick="filtrarCat(\'Todos\',this)">Todos</div>'
-  +padres.map(c=>`<div class="cat" onclick="filtrarCat('${c.nombre.replace(/'/g,"\\'")}',this)">📁 ${c.nombre}</div>`).join('')
-  +marcasGlobal.map(m=>`<div class="cat" onclick="filtrarCat('marca:${m.nombre.replace(/'/g,"\\'")}',this)">🏷️ ${m.nombre}</div>`).join('');
+  +padres.map(c=>`<div class="cat ${categoriaActual==c.nombre?'active':''}" onclick="filtrarCat('${c.nombre.replace(/'/g,"\\'")}',this)">📁 ${c.nombre}</div>`).join('');
+ if(!document.getElementById('subsFiltro'))cats.insertAdjacentHTML('afterend','<div id="subsFiltro" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"></div><div id="marcasFiltro2" style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:center"></div>');
  aplicarFiltros();
 };
+function pintarSubsYMarcas(){
+ let sb=document.getElementById('subsFiltro'),mb=document.getElementById('marcasFiltro2');
+ if(!sb||!mb)return;
+ if(categoriaActual=='Todos'||categoriaActual.startsWith('marca:')){sb.innerHTML='';mb.innerHTML='';return;}
+ let padre=catsGlobal.find(c=>!c.padre_id&&c.nombre==categoriaActual);
+ let hijas=padre?catsGlobal.filter(c=>c.padre_id==padre.id):[];
+ sb.innerHTML=hijas.length?'<b style="align-self:center">📂</b>'+hijas.map(c=>`<div class="cat ${subActualNombre==c.nombre?'active':''}" onclick="elegirSubFiltro(decodeURIComponent('${encodeURIComponent(c.nombre)}'))">${c.nombre}</div>`).join(''):'';
+ let conteo={};
+ todosProductos.filter(p=>(p.categoria_padre==categoriaActual||p.categoria==categoriaActual)&&(!subActualNombre||p.categoria==subActualNombre)&&p.marca).forEach(p=>conteo[p.marca]=(conteo[p.marca]||0)+1);
+ let lista=Object.keys(conteo).sort();
+ mb.innerHTML=lista.length?'<b>🏷️ Marca:</b>'+lista.map(n=>`<div class="cat ${marcaActualNombre==n?'active':''}" onclick="elegirMarcaNombre(decodeURIComponent('${encodeURIComponent(n)}'))">${n} (${conteo[n]})</div>`).join('')+(marcaActualNombre?'<div class="cat" onclick="elegirMarcaNombre(null)">✕ Todas</div>':''):'<span style="color:#888;font-size:13px">🏷️ Sin marcas en esta categoría todavía</span>';
+}
+function elegirSubFiltro(n){subActualNombre=(subActualNombre==n?null:n);marcaActualNombre=null;aplicarFiltros();}
+function elegirMarcaNombre(n){marcaActualNombre=(marcaActualNombre==n?null:n);aplicarFiltros();}
 aplicarFiltros=function(){
+ if(categoriaActual!=_catAnterior){_catAnterior=categoriaActual;subActualNombre=null;marcaActualNombre=null;}
  let t=buscarInput.value.toLowerCase();
  let f=todosProductos.filter(p=>{
   if(soloStockBajo&&p.stock>5)return false;
   if(categoriaActual.startsWith('marca:')&&p.marca!=categoriaActual.slice(6))return false;
   if(categoriaActual!='Todos'&&!categoriaActual.startsWith('marca:')&&p.categoria!=categoriaActual&&p.categoria_padre!=categoriaActual)return false;
+  if(subActualNombre&&p.categoria!=subActualNombre)return false;
+  if(marcaActualNombre&&p.marca!=marcaActualNombre)return false;
   if(t&&!(p.nombre.toLowerCase().includes(t)||String(p.codigo_barras||'').toLowerCase().includes(t)||String(p.marca||'').toLowerCase().includes(t)))return false;
   return true;
  });
@@ -454,6 +472,7 @@ aplicarFiltros=function(){
  <button style="background:linear-gradient(135deg,#FFD700,#FF9F00)" onclick="agregar(${p.id})">⚡ Vender</button>
  <button class="admin" style="background:#eee" onclick="editar(${p.id})">Editar</button>
  <button class="admin" style="background:#fee;color:red" onclick="eliminar(${p.id})">🗑️</button></div>`).join('');
+ pintarSubsYMarcas();
 };
 // Excel: marca ya no se mete como categoría
 const _buscarCol=buscarCol;
