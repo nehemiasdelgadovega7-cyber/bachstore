@@ -621,4 +621,42 @@ body{margin-left:252px!important}
   if(e.id!='menuBach'&&e.innerText&&e.innerText.includes('BachStore')&&e.querySelectorAll('button').length==0&&e.children.length<4)e.style.display='none';
  });
 })();
+</script><style>
+.gridBach{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(195px,1fr))!important;gap:14px!important}
+.prodBach{background:#fff!important;border-radius:18px!important;padding:14px!important;box-shadow:0 6px 20px rgba(76,29,149,.10)!important;border:1px solid #ede9fe!important;font-size:13px!important;text-align:center}
+.prodBach img{max-height:75px!important;width:auto!important;margin:0 auto}
+.prodBach button{padding:8px 10px!important;font-size:13px!important;border-radius:10px!important;margin:3px 0!important}
+</style>
+<script>
+// Productos compactos y modernos
+function ordenarProductos(){
+ document.querySelectorAll('button').forEach(function(b){
+  if(b.innerText.trim().includes('Vender')){
+   let card=b.parentElement;
+   while(card&&!card.innerText.includes('Stock'))card=card.parentElement;
+   if(card){card.classList.add('prodBach');if(card.parentElement)card.parentElement.classList.add('gridBach');}
+  }
+ });
+ let clave=[...document.querySelectorAll('button')].find(x=>x.innerText.trim().length<10&&x.innerText.includes('Clave'));
+ let menu=document.getElementById('menuBach');
+ if(clave&&menu&&clave.parentElement!==menu)menu.appendChild(clave);
+}
+ordenarProductos();setInterval(ordenarProductos,1000);
+</script><style>
+#configBach summary{list-style:none;cursor:pointer;padding:11px 14px;border-radius:12px;background:rgba(255,255,255,.10);color:#fff;font-weight:600;margin-bottom:7px}
+#configBach button{margin-left:14px!important;width:calc(100% - 14px)!important;font-size:13px!important}
+</style>
+<script>
+// Configuración del usuario: agrupa Clave, Cajero, App, Alquiler y Clasificación
+(function(){
+ let menu=document.getElementById('menuBach');if(!menu)return;
+ let det=document.createElement('details');det.id='configBach';
+ det.innerHTML='<summary>⚙️ Configuración ▾</summary>';
+ let salir=[...menu.querySelectorAll('button')].find(b=>b.innerText.includes('Salir'));
+ menu.insertBefore(det,salir||null);
+ ['Clave','Cajero','App','Alquiler','Clasificación'].forEach(function(nombre){
+  let b=[...menu.querySelectorAll('button')].find(x=>x.innerText.trim().length<16&&x.innerText.includes(nombre));
+  if(b){if(nombre=='Clave')b.innerText='🔑 Cambiar clave';det.appendChild(b);}
+ });
+})();
 </script></body></html>
