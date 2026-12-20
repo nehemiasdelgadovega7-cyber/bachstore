@@ -711,4 +711,36 @@ panelProductos();setInterval(panelProductos,1000);
 .modal>div{width:100%!important;max-width:100%!important;max-height:94vh!important;overflow-y:auto!important}
 body:has(.modal[style*="flex"]) #barraCarrito{display:none!important}
 @media(max-width:900px){.modal{padding:16px!important}}
-</style></body></html>
+</style><script>
+// Nombre del cliente por DNI/RUC + vendedor
+function datosVenta(){
+ let doc=document.querySelector('input[placeholder="DNI/RUC"]');
+ if(!doc||document.getElementById('nombreClienteBach'))return;
+ let caja=document.createElement('div');
+ let neg={};try{neg=JSON.parse(localStorage.getItem('bachstore_negocio')||'{}')}catch(e){}
+ caja.innerHTML='<input id="nombreClienteBach" placeholder="👤 Nombre del cliente / empresa" style="width:100%;padding:12px;margin:6px 0;border-radius:12px;border:1px solid #ddd;background:#f5f3ff;font-weight:700;color:#4c1d95;box-sizing:border-box"><div style="font-size:13px;color:#666;margin:2px 0 8px">🧑‍💼 Vendedor: <b>'+(neg.dueno||neg.nombre_negocio||'Admin')+'</b></div>';
+ doc.after(caja);
+ doc.addEventListener('input',async function(){
+  let n=doc.value.trim(),campo=document.getElementById('nombreClienteBach');
+  let guardado=(window.clientesGlobal||[]).find(c=>String(c.doc)===n);
+  if(guardado){campo.value=guardado.nombre;return;}
+  if(n.length===11){
+   campo.value='Buscando empresa...';
+   try{
+    let r=await fetch('https://api.openruc.pe/v1/ruc/'+n);
+    let d=await r.json();
+    campo.value=d.razon_social||d.nombre||'';
+    if(!campo.value)campo.placeholder='🏢 Escribe la empresa';
+   }catch(e){campo.value='';campo.placeholder='🏢 Escribe la empresa';}
+  }
+  if(n.length===8)campo.placeholder='👤 Escribe el nombre del cliente';
+  let oculto=document.getElementById('clienteNombre');
+  if(oculto)oculto.value=campo.value;
+ });
+ document.getElementById('nombreClienteBach').addEventListener('input',function(){
+  let oculto=document.getElementById('clienteNombre');
+  if(oculto)oculto.value=this.value;
+ });
+}
+datosVenta();setInterval(datosVenta,1000);
+</script></body></html>
