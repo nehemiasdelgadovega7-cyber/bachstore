@@ -14,7 +14,7 @@ const pool = mysql.createPool({
   host: process.env.DB_HOST, user: process.env.DB_USER,
   password: process.env.DB_PASSWORD, database: process.env.DB_NAME,
   port: process.env.DB_PORT || 3306, waitForConnections: true,
-  connectionLimit: 10, allowPublicKeyRetrieval: true
+  connectionLimit: 4, queueLimit: 0, allowPublicKeyRetrieval: true
 });
 const DUENO_EMAIL = 'admin@bachstore.com';
 function hashClave(p){let s=crypto.randomBytes(16).toString('hex');return 'scrypt$'+s+'$'+crypto.scryptSync(String(p),s,64).toString('hex')}
