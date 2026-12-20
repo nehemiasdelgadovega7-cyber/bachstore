@@ -250,7 +250,7 @@ function aplicarFiltros(){
   else if(catPadreActual)ids=[Number(catPadreActual),...hijas(catPadreActual).map(h=>Number(h.id))];
   let f=todosProductos.filter(p=>
     (!soloStockBajo||p.stock<=5)&&
-    (!ids||ids.includes(Number(p.categoria_id)))&&
+    (!ids||ids.includes(Number(p.categoria_id)))&&(!window.marcaActual||Number(p.marca_id)==window.marcaActual)&&
     (!t||p.nombre.toLowerCase().includes(t)||String(p.codigo_barras||'').toLowerCase().includes(t))
   );
   contadorProductos.innerText='('+f.length+')';
@@ -507,4 +507,27 @@ async function convertirMarca(id,nombre){
  toast('🏷️ '+nombre+' ahora es marca · '+d.movidos+' productos movidos');
  catSelId=null;await abrirClasificacion();
 }
+</script><script>
+// Filtro de marcas según categoría y subcategoría elegida
+window.marcaActual=null;
+let _catKey='';
+const _aplicarFiltros=aplicarFiltros;
+aplicarFiltros=function(){
+ let key=(catPadreActual||'')+'-'+(catSubActual||'');
+ if(key!==_catKey){_catKey=key;window.marcaActual=null;}
+ _aplicarFiltros();
+ pintarMarcasFiltro();
+};
+function pintarMarcasFiltro(){
+ let bar=document.getElementById('marcasFiltro');
+ if(!bar){bar=document.createElement('div');bar.id='marcasFiltro';bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center';grid.parentNode.insertBefore(bar,grid);}
+ if(!catPadreActual&&!catSubActual){bar.innerHTML='';return;}
+ let ids=catSubActual?[catSubActual]:[catPadreActual,...hijas(catPadreActual).map(c=>c.id)];
+ let conteo={};
+ todosProductos.filter(p=>ids.includes(Number(p.categoria_id))&&p.marca_id).forEach(p=>conteo[p.marca_id]=(conteo[p.marca_id]||0)+1);
+ let lista=(typeof marcasGlobal!=='undefined'?marcasGlobal:[]).filter(m=>conteo[m.id]);
+ if(!lista.length){bar.innerHTML='<span style="color:#888;font-size:13px">🏷️ Sin marcas en esta categoría todavía</span>';return;}
+ bar.innerHTML='<b>🏷️ Marca:</b>'+lista.map(m=>`<button onclick="elegirMarcaFiltro(${m.id})" style="width:auto!important;padding:7px 12px!important;margin:0;border-radius:20px;${window.marcaActual==m.id?'background:#6C3CE9;color:#fff':''}">${m.nombre} (${conteo[m.id]})</button>`).join('')+(window.marcaActual?`<button onclick="elegirMarcaFiltro(null)" style="width:auto!important;padding:7px 12px!important;margin:0;border-radius:20px;background:#eee">✕ Todas</button>`:'');
+}
+function elegirMarcaFiltro(id){window.marcaActual=(window.marcaActual==id?null:id);aplicarFiltros();}
 </script></body></html>
