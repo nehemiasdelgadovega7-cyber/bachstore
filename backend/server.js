@@ -32,6 +32,7 @@ app.use('/api',(req,res,next)=>{
  next();
 });
 pool.query("ALTER TABLE negocios MODIFY password VARCHAR(255)").catch(()=>{});
+pool.query("ALTER TABLE categorias ADD COLUMN padre_id INT NULL").catch(()=>{});
 async function crearColumnasPlan(){
   const columnas = [
     "ALTER TABLE negocios ADD COLUMN plan_precio DECIMAL(10,2) DEFAULT 30",
@@ -77,7 +78,7 @@ app.get('/', (req,res)=>res.sendFile(path.join(__dirname,'../frontend/index.html
 app.get('/api/categorias', async (req,res)=>{
   try{
     const negocio_id = req.query.negocio_id || 1;
-    const [propias] = await pool.query("SELECT * FROM categorias WHERE negocio_id=?",[negocio_id]);
+    const [propias] = await pool.query("SELECT * FROM categorias WHERE negocio_id=? ORDER BY padre_id IS NOT NULL,padre_id,nombre",[negocio_id]);
     if(propias.length) return res.json(propias);
     const [rows] = await pool.query("SELECT * FROM categorias WHERE negocio_id IS NULL");
     if(rows.length) return res.json(rows);
@@ -88,9 +89,27 @@ app.get('/api/categorias', async (req,res)=>{
 });
 app.post('/api/categorias', async (req,res)=>{
   try{
-    const {nombre,negocio_id}=req.body;
-    const [r]=await pool.query("INSERT INTO categorias (nombre,negocio_id) VALUES (?,?)",[nombre,negocio_id]);
+    const {nombre,negocio_id,padre_id}=req.body;
+    if(!nombre||!String(nombre).trim()) return res.status(400).json({error:'Escribe un nombre'});
+    if(padre_id){
+      const [padre]=await pool.query("SELECT id FROM categorias WHERE id=? AND negocio_id=? AND padre_id IS NULL",[padre_id,negocio_id]);
+      if(!padre.length) return res.status(400).json({error:'Categoría padre no válida'});
+    }
+    const [r]=await pool.query("INSERT INTO categorias (nombre,negocio_id,padre_id) VALUES (?,?,?)",[String(nombre).trim(),negocio_id,padre_id||null]);
     res.json({id:r.insertId});
+  }catch(e){res.status(500).json({error:e.message})}
+});
+app.delete('/api/categorias/:id', async (req,res)=>{
+  try{
+    const negocio_id=req.query.negocio_id;
+    const [cat]=await pool.query("SELECT id FROM categorias WHERE id=? AND negocio_id=?",[req.params.id,negocio_id]);
+    if(!cat.length) return res.status(404).json({error:'No es tu categoría'});
+    const [hijas]=await pool.query("SELECT id FROM categorias WHERE padre_id=? AND negocio_id=?",[req.params.id,negocio_id]);
+    for(const h of hijas) await pool.query("UPDATE productos SET categoria_id=NULL WHERE categoria_id=? AND negocio_id=?",[h.id,negocio_id]);
+    await pool.query("DELETE FROM categorias WHERE padre_id=? AND negocio_id=?",[req.params.id,negocio_id]);
+    await pool.query("UPDATE productos SET categoria_id=NULL WHERE categoria_id=? AND negocio_id=?",[req.params.id,negocio_id]);
+    await pool.query("DELETE FROM categorias WHERE id=? AND negocio_id=?",[req.params.id,negocio_id]);
+    res.json({ok:true});
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.get('/api/productos', async (req,res)=>{
@@ -229,7 +248,7 @@ app.post('/api/negocios', async (req,res)=>{
     if(existe.length) return res.status(400).json({error:'Ese correo ya tiene un negocio, inicia sesión'});
     const [r]=await pool.query("INSERT INTO negocios (nombre_negocio,dueno,email,password,telefono,tipo_negocio,plan_precio,plan_vence,bloqueado) VALUES (?,?,?,?,?,?,30,DATE_ADD(CURDATE(),INTERVAL 30 DAY),0)",
     [nombre_negocio,dueno,email,hashClave(password),telefono||null,tipo_negocio||'general']);
-    const plantillas={bodega:['Bebidas','Snacks','Lácteos','Abarrotes','Limpieza'],ropa:['Polos','Pantalones','Casacas','Zapatillas','Accesorios'],celulares:['Celulares','Accesorios','Fundas','Cargadores','Repuestos'],comida:['Platos','Bebidas','Postres','Combos','Extras'],ferreteria:['Herramientas','Pinturas','Tornillos','Eléctricos','Plomería'],farmacia:['Medicinas','Vitaminas','Cuidado Personal','Bebés','Primeros Auxilios'],general:['General','Ofertas','Nuevos']};
+    const plantillas={bodega:['Bebidas','Snacks','Lácteos','Abarrotes','Limpieza'],ropa:['Polos','Pantalones','Casacas','Zapatillas','Accesorios'],celulares:['Celulares','Accesorios','Fundas','Cargadores','Repuestos'],comida:['Platos','Bebidas','Postres','Combos','Extras'],ferreteria:['Herramientas','Pinturas','Tornillos','Eléctricos','Plomería'],farmacia:['Medicinas','Vitaminas','Cuidado Personal','Bebés','Primeros Auxilios'],general:['General','Ofertas','Nuevos'],perfumes:['Perfumes','Colonias','Sets','Cuidado Personal']};
     for(let c of (plantillas[tipo_negocio]||plantillas.general))
       await pool.query("INSERT INTO categorias (nombre,negocio_id) VALUES (?,?)",[c,r.insertId]);
     res.json({id:r.insertId,mensaje:'Negocio creado ✅ Plan S/30 vence en 30 días'});

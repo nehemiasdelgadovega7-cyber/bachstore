@@ -176,4 +176,87 @@ window.fetch=async(u,o={})=>{let t=localStorage.getItem('bach_token');if(t)o.hea
  };
  document.body.appendChild(b);
 })();
+</script><script>
+// ===== CATEGORÍAS Y SUBCATEGORÍAS =====
+let catPadreActual=null,catSubActual=null;
+let filaSubs=document.createElement('div');
+filaSubs.className='cats';filaSubs.id='subcats';
+document.getElementById('cats').after(filaSubs);
+let optPerf=document.createElement('option');
+optPerf.value='perfumes';optPerf.textContent='Perfumes';
+document.getElementById('regTipo').appendChild(optPerf);
+
+function escCat(s){return String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function padres(){return catsGlobal.filter(c=>!c.padre_id)}
+function hijas(id){return catsGlobal.filter(c=>Number(c.padre_id)==Number(id))}
+
+async function cargar(){
+  catsGlobal=await(await fetch('/api/categorias?negocio_id='+negocio.id)).json();
+  if(!Array.isArray(catsGlobal))catsGlobal=[];
+  renderCats();
+  categoria.innerHTML=padres().map(c=>
+    `<option value="${c.id}">${escCat(c.nombre)}</option>`+
+    hijas(c.id).map(h=>`<option value="${h.id}">↳ ${escCat(c.nombre)} / ${escCat(h.nombre)}</option>`).join('')
+  ).join('');
+  todosProductos=await(await fetch('/api/productos?negocio_id='+negocio.id)).json();
+  aplicarFiltros();
+}
+function renderCats(){
+  cats.innerHTML=
+    `<div class="cat ${!catPadreActual?'active':''}" onclick="filtrarPadre(null)">Todos</div>`+
+    padres().map(c=>`<div class="cat ${catPadreActual==c.id?'active':''}" onclick="filtrarPadre(${c.id})">${escCat(c.nombre)} <span class="admin" title="Eliminar categoría" onclick="event.stopPropagation();eliminarCategoria(${c.id})" style="color:red;font-weight:900;margin-left:6px">✕</span></div>`).join('')+
+    `<div class="cat admin" onclick="crearCategoria()" style="background:linear-gradient(135deg,#FFD700,#FF9F00);border:none">+ Categoría</div>`;
+  if(!catPadreActual){filaSubs.innerHTML='';return}
+  let padre=padres().find(c=>c.id==catPadreActual);
+  filaSubs.innerHTML=
+    `<div class="cat ${!catSubActual?'active':''}" onclick="filtrarSub(null)">Todo ${escCat(padre?padre.nombre:'')}</div>`+
+    hijas(catPadreActual).map(h=>`<div class="cat ${catSubActual==h.id?'active':''}" onclick="filtrarSub(${h.id})">${escCat(h.nombre)} <span class="admin" title="Eliminar subcategoría" onclick="event.stopPropagation();eliminarCategoria(${h.id})" style="color:red;font-weight:900;margin-left:6px">✕</span></div>`).join('')+
+    `<div class="cat admin" onclick="crearSubcategoria()" style="background:#EDE9FE;color:#4C1D95;border:1px dashed #7C3AED">+ Subcategoría</div>`;
+}
+function filtrarPadre(id){catPadreActual=id;catSubActual=null;soloStockBajo=false;renderCats();aplicarFiltros()}
+function filtrarSub(id){catSubActual=id;soloStockBajo=false;renderCats();aplicarFiltros()}
+function verTodos(){catPadreActual=null;catSubActual=null;soloStockBajo=false;buscarInput.value='';renderCats();aplicarFiltros()}
+
+async function crearCategoria(){
+  let nombre=prompt('Nombre de la categoría:\nEj: Perfumes');if(!nombre||!nombre.trim())return;
+  let r=await fetch('/api/categorias',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre.trim(),negocio_id:negocio.id,padre_id:null})});
+  let d=await r.json().catch(()=>({}));
+  if(!r.ok)return toast(d.error||'Error al crear');
+  toast('✅ Categoría creada');await cargar();filtrarPadre(d.id);
+}
+async function crearSubcategoria(){
+  let padre=padres().find(c=>c.id==catPadreActual);if(!padre)return;
+  let nombre=prompt('Subcategoría de '+padre.nombre+':\nEj: Hombre, Mujer, Niños, Niñas');if(!nombre||!nombre.trim())return;
+  let r=await fetch('/api/categorias',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({nombre:nombre.trim(),negocio_id:negocio.id,padre_id:catPadreActual})});
+  let d=await r.json().catch(()=>({}));
+  if(!r.ok)return toast(d.error||'Error al crear');
+  toast('✅ Subcategoría creada');await cargar();filtrarSub(d.id);
+}
+async function eliminarCategoria(id){
+  let c=catsGlobal.find(x=>x.id==id);if(!c)return;
+  let extra=!c.padre_id&&hijas(id).length?'\nTambién se borran sus subcategorías.':'';
+  if(!confirm('¿Eliminar "'+c.nombre+'"?'+extra+'\nLos productos no se borran, quedan sin categoría.'))return;
+  let r=await fetch('/api/categorias/'+id+'?negocio_id='+negocio.id,{method:'DELETE'});
+  let d=await r.json().catch(()=>({}));
+  if(!r.ok)return toast(d.error||'Error al eliminar');
+  if(catPadreActual==id)catPadreActual=null;
+  if(catSubActual==id)catSubActual=null;
+  toast('🗑️ Eliminada');await cargar();
+}
+function aplicarFiltros(){
+  let t=buscarInput.value.toLowerCase();
+  let ids=null;
+  if(catSubActual)ids=[Number(catSubActual)];
+  else if(catPadreActual)ids=[Number(catPadreActual),...hijas(catPadreActual).map(h=>Number(h.id))];
+  let f=todosProductos.filter(p=>
+    (!soloStockBajo||p.stock<=5)&&
+    (!ids||ids.includes(Number(p.categoria_id)))&&
+    (!t||p.nombre.toLowerCase().includes(t)||String(p.codigo_barras||'').toLowerCase().includes(t))
+  );
+  contadorProductos.innerText='('+f.length+')';
+  grid.innerHTML=f.map(p=>`<div class="card"><div class="img">${p.imagen?`<img src="${p.imagen}">`:'🛍️'}</div><h4>${escCat(p.nombre)}</h4><small>${p.codigo_barras?'#'+escCat(p.codigo_barras)+' · ':''}Stock ${p.stock}${p.categoria?' · '+escCat(p.categoria):''}</small><div class="price">S/ ${p.precio_venta}</div><button style="background:linear-gradient(135deg,#FFD700,#FF9F00)" onclick="agregar(${p.id})">⚡ Vender</button><button class="admin" style="background:#eee" onclick="editar(${p.id})">Editar</button><button class="admin" style="background:#fee;color:red" onclick="eliminar(${p.id})">🗑️</button></div>`).join('')||'<p style="grid-column:1/-1;text-align:center;color:#888;padding:20px">Sin productos aquí todavía</p>';
+}
+let _editar=editar;
+editar=function(id){_editar(id);let p=todosProductos.find(x=>x.id==id);if(p&&p.categoria_id)categoria.value=p.categoria_id};
+if(negocio&&negocio.id)cargar();
 </script></body></html>
