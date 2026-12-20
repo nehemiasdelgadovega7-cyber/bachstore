@@ -212,6 +212,7 @@ app.post('/api/negocios', async (req,res)=>{
   }catch(e){res.status(500).json({error:e.message})}
 });
 app.get('/api/negocios', async (req,res)=>{
+  if((req.query.admin_email||'').toLowerCase()!==DUENO_EMAIL) return res.status(403).json({error:'Solo el dueño'});
   try{
     const [rows]=await pool.query("SELECT id,nombre_negocio,dueno,email,telefono,activo,fecha_registro,tipo_negocio,plan_precio,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence,bloqueado,ruc,razon_social,emite_sunat FROM negocios ORDER BY id DESC");
     res.json(rows);
