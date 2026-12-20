@@ -549,4 +549,42 @@ function pintarMarcasFiltro(){
  bar.innerHTML='<b>🏷️ Marca:</b>'+lista.map(m=>`<button onclick="elegirMarcaFiltro(${m.id})" style="width:auto!important;padding:7px 12px!important;margin:0;border-radius:20px;${window.marcaActual==m.id?'background:#6C3CE9;color:#fff':''}">${m.nombre} (${conteo[m.id]})</button>`).join('')+(window.marcaActual?`<button onclick="elegirMarcaFiltro(null)" style="width:auto!important;padding:7px 12px!important;margin:0;border-radius:20px;background:#eee">✕ Todas</button>`:'');
 }
 function elegirMarcaFiltro(id){window.marcaActual=(window.marcaActual==id?null:id);aplicarFiltros();}
+</script><style>
+#panelesOrden{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;margin:14px 0}
+@media(max-width:800px){#panelesOrden{grid-template-columns:1fr}}
+.panelOrden{background:#fff;border-radius:18px;padding:16px;box-shadow:0 6px 24px rgba(80,0,160,.10);border:1px solid #efe9ff}
+.panelOrden h3{margin:0 0 12px;font-size:15px;color:#4c1d95;display:flex;justify-content:space-between;align-items:center}
+.panelOrden .lista{display:flex;flex-wrap:wrap;gap:8px}
+.panelOrden .cat{background:#f3efff;color:#4c1d95;border:1.5px solid #ddd0ff;padding:8px 14px;border-radius:999px;cursor:pointer;font-weight:600;font-size:13px;transition:.15s}
+.panelOrden .cat:hover{transform:translateY(-1px);border-color:#8b5cf6}
+.panelOrden .cat.active{background:linear-gradient(135deg,#7c3aed,#f59e0b);color:#fff;border-color:transparent;box-shadow:0 4px 14px rgba(124,58,237,.35)}
+.panelOrden .vacio{color:#9ca3af;font-size:13px}
+</style>
+<script>
+// Paneles modernos: Categorías | Subcategorías | Marcas
+(function(){
+ let listo=false;
+ setInterval(function(){
+  let sb=document.getElementById('subsFiltro'),mb=document.getElementById('marcasFiltro2');
+  if(!listo&&sb&&mb&&typeof cats!=='undefined'){
+   listo=true;
+   let wrap=document.createElement('div');wrap.id='panelesOrden';
+   cats.parentNode.insertBefore(wrap,cats);
+   wrap.innerHTML='<div class="panelOrden"><h3>📁 Categorías</h3><div class="lista" id="slotCats"></div></div>'
+    +'<div class="panelOrden"><h3><span id="tituloSubs">📂 Subcategorías</span></h3><div class="lista" id="slotSubs"></div></div>'
+    +'<div class="panelOrden"><h3>🏷️ Marcas</h3><div class="lista" id="slotMarcas"></div></div>';
+   document.getElementById('slotCats').appendChild(cats);
+   document.getElementById('slotSubs').appendChild(sb);
+   document.getElementById('slotMarcas').appendChild(mb);
+   cats.style.display='contents';sb.style.display='contents';mb.style.display='contents';
+  }
+  if(listo){
+   let t=document.getElementById('tituloSubs');
+   if(t)t.textContent='📂 Subcategorías'+(categoriaActual&&categoriaActual!='Todos'?' de '+categoriaActual:'');
+   let sb2=document.getElementById('subsFiltro'),mb2=document.getElementById('marcasFiltro2');
+   if(sb2&&!sb2.innerHTML.trim())sb2.innerHTML='<span class="vacio">Elige una categoría 👈</span>';
+   if(mb2&&!mb2.innerHTML.trim())mb2.innerHTML='<span class="vacio">Elige una categoría 👈</span>';
+  }
+ },400);
+})();
 </script></body></html>
