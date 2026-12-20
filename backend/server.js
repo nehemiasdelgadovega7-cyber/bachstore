@@ -16,6 +16,9 @@ const pool = mysql.createPool({
   connectionLimit: 10, allowPublicKeyRetrieval: true
 });
 const DUENO_EMAIL = 'admin@bachstore.com';
+function hashClave(p){let s=crypto.randomBytes(16).toString('hex');return 'scrypt$'+s+'$'+crypto.scryptSync(String(p),s,64).toString('hex')}
+function verificarClave(p,g){if(!String(g).startsWith('scrypt$'))return String(p)===String(g);let[,s,h]=g.split('$');return crypto.timingSafeEqual(Buffer.from(h,'hex'),crypto.scryptSync(String(p),s,64))}
+pool.query("ALTER TABLE negocios MODIFY password VARCHAR(255)").catch(()=>{});
 async function crearColumnasPlan(){
   const columnas = [
     "ALTER TABLE negocios ADD COLUMN plan_precio DECIMAL(10,2) DEFAULT 30",
@@ -194,8 +197,9 @@ app.delete('/api/clientes/:id', async (req,res)=>{
 app.post('/api/login', async (req,res)=>{
   const {email,password}=req.body;
   try{
-    const [rows]=await pool.query("SELECT *,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence_txt FROM negocios WHERE email=? AND password=? AND activo=1",[email,password]);
-    if(!rows.length) return res.status(401).json({error:'Correo o contraseña incorrectos'});
+    const [rows]=await pool.query("SELECT *,DATE_FORMAT(plan_vence,'%Y-%m-%d') as plan_vence_txt FROM negocios WHERE email=? AND activo=1",[email]);
+    if(!rows.length||!verificarClave(password,rows[0].password)) return res.status(401).json({error:'Correo o contraseña incorrectos'});
+    if(!String(rows[0].password).startsWith('scrypt$'))pool.query("UPDATE negocios SET password=? WHERE id=?",[hashClave(password),rows[0].id]).catch(()=>{});
     const n=rows[0];
     res.json({ok:true,negocio:{id:n.id,nombre_negocio:n.nombre_negocio,dueno:n.dueno,email:n.email,telefono:n.telefono,tipo_negocio:n.tipo_negocio||'general',plan_precio:Number(n.plan_precio||30),plan_vence:n.plan_vence_txt,bloqueado:Number(n.bloqueado||0),ruc:n.ruc||'',razon_social:n.razon_social||'',direccion:n.direccion||'',emite_sunat:Number(n.emite_sunat||0),yape_numero:n.yape_numero||'',yape_nombre:n.yape_nombre||'',yape_qr:n.yape_qr||''}});
   }catch(e){res.status(500).json({error:e.message})}
@@ -204,7 +208,7 @@ app.post('/api/negocios', async (req,res)=>{
   const {nombre_negocio,dueno,email,password,telefono,tipo_negocio}=req.body;
   try{
     const [r]=await pool.query("INSERT INTO negocios (nombre_negocio,dueno,email,password,telefono,tipo_negocio,plan_precio,plan_vence,bloqueado) VALUES (?,?,?,?,?,?,30,DATE_ADD(CURDATE(),INTERVAL 30 DAY),0)",
-    [nombre_negocio,dueno,email,password,telefono||null,tipo_negocio||'general']);
+    [nombre_negocio,dueno,email,hashClave(password),telefono||null,tipo_negocio||'general']);
     const plantillas={bodega:['Bebidas','Snacks','Lácteos','Abarrotes','Limpieza'],ropa:['Polos','Pantalones','Casacas','Zapatillas','Accesorios'],celulares:['Celulares','Accesorios','Fundas','Cargadores','Repuestos'],comida:['Platos','Bebidas','Postres','Combos','Extras'],ferreteria:['Herramientas','Pinturas','Tornillos','Eléctricos','Plomería'],farmacia:['Medicinas','Vitaminas','Cuidado Personal','Bebés','Primeros Auxilios'],general:['General','Ofertas','Nuevos']};
     for(let c of (plantillas[tipo_negocio]||plantillas.general))
       await pool.query("INSERT INTO categorias (nombre,negocio_id) VALUES (?,?)",[c,r.insertId]);
