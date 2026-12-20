@@ -154,4 +154,26 @@ let btnResp=document.createElement('button');btnResp.innerText='📦 Respaldo';b
 </script><script>
 const _fetch=window.fetch;
 window.fetch=async(u,o={})=>{let t=localStorage.getItem('bach_token');if(t)o.headers={...(o.headers||{}),Authorization:'Bearer '+t};let r=await _fetch(u,o);if(String(u).includes('/api/login')&&r.ok){try{let d=await r.clone().json();if(d.negocio&&d.negocio.token)localStorage.setItem('bach_token',d.negocio.token)}catch(e){}}return r};
+</script><script>
+(function(){
+ let b=document.createElement('button');
+ b.textContent='🔑 Clave';
+ b.style.cssText='position:fixed;top:10px;right:110px;z-index:9999;background:#fff;border:1px solid #ddd;border-radius:20px;padding:6px 12px;font-weight:bold;cursor:pointer';
+ b.onclick=async()=>{
+  let ses=null;
+  for(let i=0;i<localStorage.length;i++){
+   try{let v=JSON.parse(localStorage.getItem(localStorage.key(i)));
+   let o=v&&v.token?v:(v&&v.negocio&&v.negocio.token?v.negocio:null);
+   if(o){ses=o;break}}catch(e){}
+  }
+  if(!ses)return alert('Entra otra vez a tu tienda');
+  let actual=prompt('Tu clave actual:'); if(!actual)return;
+  let nueva=prompt('Nueva clave (mínimo 6):'); if(!nueva)return;
+  let otra=prompt('Repite la nueva clave:'); if(nueva!==otra)return alert('No coinciden');
+  let r=await fetch('/api/negocios/'+ses.id+'/clave',{method:'PUT',headers:{'Content-Type':'application/json','Authorization':'Bearer '+ses.token},body:JSON.stringify({actual,nueva})});
+  let d=await r.json();
+  alert(r.ok?'✅ Clave cambiada':(d.error||'No se pudo'));
+ };
+ document.body.appendChild(b);
+})();
 </script></body></html>

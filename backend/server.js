@@ -337,5 +337,15 @@ app.post('/api/productos/importar',async(req,res)=>{
   res.json({ok:true,creados,actualizados,errores});
 });
 app.get('/api/respaldo',async(req,res)=>{try{const id=req.query.negocio_id;if(!id)return res.status(400).json({error:'Falta negocio'});const q=async(sql)=>{try{const [r]=await pool.query(sql,[id]);return r}catch(e){return[]}};res.json({fecha:new Date().toISOString(),negocio_id:id,productos:await q("SELECT * FROM productos WHERE negocio_id=?"),categorias:await q("SELECT * FROM categorias WHERE negocio_id=?"),ventas:await q("SELECT * FROM ventas WHERE negocio_id=?"),clientes:await q("SELECT * FROM clientes WHERE negocio_id=?"),fiados:await q("SELECT * FROM fiados WHERE negocio_id=?"),gastos:await q("SELECT * FROM gastos WHERE negocio_id=?")})}catch(e){res.status(500).json({error:e.message})}});
+app.put('/api/negocios/:id/clave',async(req,res)=>{
+ try{
+  const {actual,nueva}=req.body;
+  if(!nueva||String(nueva).length<6)return res.status(400).json({error:'La nueva clave mínimo 6'});
+  const [[n]]=await pool.query("SELECT password FROM negocios WHERE id=?",[req.params.id]);
+  if(!n||!verificarClave(actual,n.password))return res.status(401).json({error:'Tu clave actual no es correcta'});
+  await pool.query("UPDATE negocios SET password=? WHERE id=?",[hashClave(nueva),req.params.id]);
+  res.json({ok:true});
+ }catch(e){res.status(500).json({error:e.message})}
+});
 const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
