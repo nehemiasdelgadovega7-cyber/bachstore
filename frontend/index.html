@@ -153,7 +153,7 @@ setInterval(()=>{if(window.negocio&&negocio&&negocio.id&&!fiadosCargados)cargarF
 let btnResp=document.createElement('button');btnResp.innerText='📦 Respaldo';btnResp.style.cssText='position:fixed;left:14px;bottom:86px;z-index:90;border:none;padding:13px 18px;border-radius:20px;font-weight:900;background:#111;color:#FFD700;box-shadow:0 8px 24px rgba(0,0,0,.3);cursor:pointer';btnResp.onclick=descargarRespaldo;document.body.appendChild(btnResp);
 </script><script>
 const _fetch=window.fetch;
-window.fetch=async(u,o={})=>{let t=localStorage.getItem('bach_token');if(t)o.headers={...(o.headers||{}),Authorization:'Bearer '+t};let r=await _fetch(u,o);if(String(u).includes('/api/login')&&r.ok){try{let d=await r.clone().json();if(d.negocio&&d.negocio.token)localStorage.setItem('bach_token',d.negocio.token)}catch(e){}}return r};
+window.fetch=async(u,o={})=>{let t=localStorage.getItem('bach_token')||(JSON.parse(localStorage.getItem('bachstore_negocio')||'{}').token||'');if(t)o.headers={...(o.headers||{}),Authorization:'Bearer '+t};let r=await _fetch(u,o);if(String(u).includes('/api/login')&&r.ok){try{let d=await r.clone().json();if(d.negocio&&d.negocio.token)localStorage.setItem('bach_token',d.negocio.token)}catch(e){}}return r};
 </script><script>
 (function(){
  let b=document.createElement('button');
