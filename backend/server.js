@@ -366,5 +366,45 @@ app.put('/api/negocios/:id/clave',async(req,res)=>{
   res.json({ok:true});
  }catch(e){res.status(500).json({error:e.message})}
 });
+// ===== GEMINI: asistente de voz de la tienda =====
+app.post('/api/gemini/preguntar',async(req,res)=>{
+ try{
+  if(!process.env.GEMINI_API_KEY) return res.status(500).json({error:'Falta GEMINI_API_KEY en el servidor'});
+  const {pregunta,historial}=req.body;
+  const negocio_id=req.body.negocio_id||req.usuario.id;
+  if(!pregunta) return res.status(400).json({error:'Pregunta vacía'});
+  const [productos]=await pool.query(
+   `SELECT p.nombre,p.precio_venta,p.stock,c.nombre AS categoria,cp.nombre AS categoria_padre
+    FROM productos p
+    LEFT JOIN categorias c ON c.id=p.categoria_id
+    LEFT JOIN categorias cp ON cp.id=c.padre_id
+    WHERE p.activo=1 AND p.negocio_id=? ORDER BY p.nombre LIMIT 500`,[negocio_id]);
+  const [[neg]]=await pool.query("SELECT nombre_negocio FROM negocios WHERE id=?",[negocio_id]);
+  const inventario=productos.map(p=>
+   `- ${p.nombre} | Categoría: ${p.categoria_padre?p.categoria_padre+' / ':''}${p.categoria||'Sin categoría'} | Precio: S/ ${Number(p.precio_venta).toFixed(2)} | Stock: ${p.stock}`
+  ).join('\n')||'Sin productos registrados';
+  const sistema=`Eres el asistente de voz de la tienda "${neg?neg.nombre_negocio:'BachStore'}", en Perú. Respondes hablando, en español, corto y claro, máximo 3 frases.
+REGLAS: Solo usa el inventario de abajo, nunca inventes productos, precios ni stock. Si no hay algo, dilo y sugiere lo más parecido que sí haya. Di el precio en soles y cuántos quedan. Si stock es 0, di que está agotado. Nada de listas, asteriscos ni emojis, porque tu respuesta se lee en voz alta.
+INVENTARIO REAL:
+${inventario}`;
+  const contents=[];
+  for(const h of (Array.isArray(historial)?historial.slice(-6):[]))
+    contents.push({role:h.rol==='modelo'?'model':'user',parts:[{text:String(h.texto||'').slice(0,500)}]});
+  contents.push({role:'user',parts:[{text:String(pregunta).slice(0,500)}]});
+  let respuesta=null,ultimoError='';
+  for(const modelo of ['gemini-3.6-flash','gemini-3.5-flash']){
+   const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,{
+    method:'POST',
+    headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},
+    body:JSON.stringify({systemInstruction:{parts:[{text:sistema}]},contents,generationConfig:{maxOutputTokens:600,temperature:0.3}})
+   });
+   const d=await r.json().catch(()=>({}));
+   if(r.ok){respuesta=(d.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();if(respuesta)break}
+   ultimoError=d.error?.message||('Error '+r.status);
+  }
+  if(!respuesta) return res.status(502).json({error:'Gemini no respondió: '+ultimoError});
+  res.json({ok:true,respuesta});
+ }catch(e){res.status(500).json({error:e.message})}
+});
 const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
