@@ -659,4 +659,51 @@ ordenarProductos();setInterval(ordenarProductos,1000);
   if(b){if(nombre=='Clave')b.innerText='🔑 Cambiar clave';det.appendChild(b);}
  });
 })();
+</script><style>
+body{padding-right:47%!important}
+#panelProd{position:fixed;right:0;top:0;bottom:0;width:46%;overflow-y:auto;background:#f8f7ff;padding:20px 16px;z-index:998;border-left:2px solid #ede9fe;box-shadow:-6px 0 24px rgba(76,29,149,.10)}
+#panelProd .gridBach{grid-template-columns:repeat(auto-fill,minmax(155px,1fr))!important}
+@media(max-width:900px){body{padding-right:0!important}#panelProd{position:static;width:auto}}
+</style>
+<script>
+// Pantalla partida: productos fijos a la derecha
+function panelProductos(){
+ let panel=document.getElementById('panelProd');
+ if(!panel){panel=document.createElement('div');panel.id='panelProd';document.body.appendChild(panel);}
+ let titulo=[...document.querySelectorAll('h1,h2,h3,div')].find(e=>/^Productos \(\d+\)$/.test(e.innerText.trim()));
+ if(titulo&&titulo.parentElement!==panel)panel.appendChild(titulo);
+ let grid=document.querySelector('.gridBach');
+ if(grid&&grid.parentElement!==panel)panel.appendChild(grid);
+}
+panelProductos();setInterval(panelProductos,1000);
+</script><style>
+.stockBajo{border:2px solid #fca5a5!important}
+.avisoStock{background:#fee2e2;color:#b91c1c;font-weight:700;border-radius:8px;padding:3px 8px;font-size:11px;display:inline-block;margin:4px 0}
+#barraCarritoBach{position:fixed;left:270px;right:48%;bottom:16px;z-index:1000;box-shadow:0 10px 30px rgba(76,29,149,.35);border-radius:16px!important}
+</style>
+<script>
+// Buscador listo + Esc limpia + stock bajo + carrito flotante
+(function(){
+ let buscador=document.querySelector('input[placeholder*="Buscar"]');
+ if(buscador){
+  buscador.focus();
+  buscador.addEventListener('keydown',function(e){
+   if(e.key==='Escape'){buscador.value='';buscador.dispatchEvent(new Event('input',{bubbles:true}));}
+  });
+ }
+ function mejoras(){
+  document.querySelectorAll('.prodBach').forEach(function(card){
+   let m=card.innerText.match(/Stock:\s*(\d+)/);
+   if(m&&Number(m[1])<=5&&!card.querySelector('.avisoStock')){
+    card.classList.add('stockBajo');
+    let aviso=document.createElement('div');aviso.className='avisoStock';
+    aviso.textContent='⚠️ ¡Quedan '+m[1]+'!';
+    card.appendChild(aviso);
+   }
+  });
+  let btn=[...document.querySelectorAll('button')].find(b=>b.innerText.toLowerCase().includes('carrito'));
+  if(btn){let barra=btn.parentElement;while(barra&&barra.innerText.length>80)barra=barra.parentElement;if(barra)barra.id='barraCarritoBach';}
+ }
+ mejoras();setInterval(mejoras,1000);
+})();
 </script></body></html>
