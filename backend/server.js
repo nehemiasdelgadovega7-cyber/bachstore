@@ -392,7 +392,7 @@ ${inventario}`;
     contents.push({role:h.rol==='modelo'?'model':'user',parts:[{text:String(h.texto||'').slice(0,500)}]});
   contents.push({role:'user',parts:[{text:String(pregunta).slice(0,500)}]});
   let respuesta=null,ultimoError='';
-  for(const modelo of ['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.5-flash']){
+  for(const modelo of ['gemini-3.5-flash-lite','gemini-3.6-flash','gemini-3.5-flash','gemini-3.1-flash-lite','gemini-2.5-flash-lite']){
    const r=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${modelo}:generateContent`,{
     method:'POST',
     headers:{'Content-Type':'application/json','x-goog-api-key':process.env.GEMINI_API_KEY},
