@@ -429,6 +429,7 @@ app.put('/api/negocios/:id/clave',async(req,res)=>{
   res.json({ok:true});
  }catch(e){res.status(500).json({error:e.message})}
 });
+app.post('/api/gemini/fondo-blanco',async(req,res)=>{try{const {imagen,mime}=req.body;if(!imagen)return res.status(400).json({error:'Falta la foto'});const prompt='Recorta solo el producto y ponlo centrado sobre fondo blanco puro de catalogo, luz suave. No cambies el producto ni su etiqueta, textos, colores ni forma. Quita mesa, manos y todo el fondo.';let ultimoError='';for(const modelo of ['gemini-2.5-flash-image','gemini-3.1-flash-image']){try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent?key='+process.env.GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime||'image/jpeg',data:imagen}}]}]})});const d=await r.json();if(!r.ok)throw new Error((d.error&&d.error.message)||'Error Gemini');const img=d.candidates[0].content.parts.find(p=>p.inlineData||p.inline_data);if(!img)throw new Error('Gemini no devolvio imagen');return res.json({imagen:(img.inlineData||img.inline_data).data});}catch(e){ultimoError=e.message}}res.status(500).json({error:ultimoError});}catch(e){res.status(500).json({error:e.message})}});
 app.post('/api/gemini/foto-producto',async(req,res)=>{
 try{
 if(!process.env.GEMINI_API_KEY) return res.status(500).json({error:'Falta GEMINI_API_KEY'});
