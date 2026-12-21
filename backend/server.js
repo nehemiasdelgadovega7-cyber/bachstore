@@ -495,7 +495,7 @@ app.get('/api/doc/:numero', async (req, res) => {
     ? 'https://api.apis.net.pe/v2/reniec/dni?numero=' + n
     : 'https://api.apis.net.pe/v2/sunat/ruc?numero=' + n;
   try {
-    const r = await fetch(url, { headers: { 'Authorization': 'Bearer sk_23227.SegjqctBkPE5vGYWWkoWJsNJt54lIZx4' } });
+    const r = await fetch(url, { headers: { 'Authorization': 'Bearer ' + process.env.APIS_TOKEN } });
     res.json(await r.json());
   } catch (e) { res.json({}); }
 });
