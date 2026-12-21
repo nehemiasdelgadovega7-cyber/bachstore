@@ -712,8 +712,8 @@ panelProductos();setInterval(panelProductos,1000);
 body:has(.modal[style*="flex"]) #barraCarrito{display:none!important}
 @media(max-width:900px){.modal{padding:16px!important}}
 </style><script>
-// Nombre cliente v2: busca el campo DNI/RUC como sea que se llame
-function datosVenta2(){
+// Nombre cliente v3: DNI y RUC automatico
+function datosVenta3(){
  if(document.getElementById('nombreClienteBach'))return;
  let doc=document.getElementById('clienteDoc')||document.querySelector('.modal input[maxlength="11"]');
  if(!doc)return;
@@ -723,17 +723,16 @@ function datosVenta2(){
  doc.after(caja);
  doc.addEventListener('input',async function(){
   let n=doc.value.trim(),campo=document.getElementById('nombreClienteBach');
-  if(n.length===11){
-   campo.value='Buscando empresa...';
-   try{
-    let r=await fetch('https://api.openruc.pe/v1/ruc/'+n);
-    let d=await r.json();
-    campo.value=d.razon_social||d.nombre||'';
-   }catch(e){campo.value='';}
-  }
-  let oculto=document.getElementById('clienteNombre');
-  if(oculto)oculto.value=campo.value;
+  if(n.length!==8&&n.length!==11)return;
+  campo.value='Buscando...';
+  try{
+   let r=await fetch('/api/doc/'+n,{headers:{'Authorization':'Bearer '+(neg.token||'')}});
+   let d=await r.json();
+   campo.value=d.nombreCompleto||d.razonSocial||d.nombre||((d.nombres||'')+' '+(d.apellidoPaterno||'')+' '+(d.apellidoMaterno||'')).trim();
+   let oculto=document.getElementById('clienteNombre');
+   if(oculto)oculto.value=campo.value;
+  }catch(e){campo.value='';}
  });
 }
-datosVenta2();setInterval(datosVenta2,800);
+datosVenta3();setInterval(datosVenta3,800);
 </script></body></html>

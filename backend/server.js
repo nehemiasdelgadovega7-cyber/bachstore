@@ -487,5 +487,17 @@ app.post('/api/categorias/:id/convertir-marca',async(req,res)=>{
   await pool.query("DELETE FROM categorias WHERE id=? AND negocio_id=?",[cat.id,negocio_id]);
   res.json({ok:true,movidos});
  }catch(e){res.status(500).json({error:e.message})}
-});const PORT=process.env.PORT||3001;
+});
+// ===== DNI / RUC automatico =====
+app.get('/api/doc/:numero', async (req, res) => {
+  const n = req.params.numero;
+  const url = n.length === 8
+    ? 'https://api.apis.net.pe/v2/reniec/dni?numero=' + n
+    : 'https://api.apis.net.pe/v2/sunat/ruc?numero=' + n;
+  try {
+    const r = await fetch(url, { headers: { 'Authorization': 'Bearer PEGA_TU_TOKEN' } });
+    res.json(await r.json());
+  } catch (e) { res.json({}); }
+});
+const PORT=process.env.PORT||3001;
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
