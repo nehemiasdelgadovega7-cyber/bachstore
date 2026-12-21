@@ -759,5 +759,5 @@ alert('✅ Listo. Revisa nombre y descripción.\nMarca: '+(d.marca||'no se vio')
 }catch(e){if(t)t.value='';alert('Error: '+e.message)}
 inp.value='';
 }
-setInterval(()=>{const n=document.getElementById('nombre');if(n&&!document.getElementById('btnFotoGemini')){n.insertAdjacentHTML('beforebegin','<div id="btnFotoGemini" style="grid-column:1/-1"><label style="display:block;text-align:center;background:#059669;color:#fff;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold">📸 Llenar con foto (Gemini)<input type="file" accept="image/*" capture="environment" onchange="fotoProductoGemini(this)" style="display:none"></label></div>')}},800);
+setInterval(()=>{const n=document.getElementById('nombre');if(n&&!document.getElementById('btnFotoGemini')){n.insertAdjacentHTML('beforebegin','<div id="btnFotoGemini" style="grid-column:1/-1"><label style="display:block;text-align:center;background:#059669;color:#fff;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold">📸 Llenar con foto (Gemini)<input type="file" accept="image/*"  onchange="fotoProductoGemini(this)" style="display:none"></label></div>')}},800);
 </script></body></html>
