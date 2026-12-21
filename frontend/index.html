@@ -748,6 +748,7 @@ const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
 const c=document.createElement('canvas');const esc=Math.min(1,900/Math.max(img.width,img.height));
 c.width=img.width*esc;c.height=img.height*esc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
 const base64=c.toDataURL('image/jpeg',0.85).split(',')[1];
+fotoTemp=c.toDataURL('image/jpeg',0.85);
 const r=await fetch('/api/gemini/foto-producto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imagen:base64,mime:'image/jpeg'})});
 const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');
 if(d.nombre)document.getElementById('nombre').value=d.nombre;
