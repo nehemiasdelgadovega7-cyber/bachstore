@@ -429,7 +429,25 @@ app.put('/api/negocios/:id/clave',async(req,res)=>{
   res.json({ok:true});
  }catch(e){res.status(500).json({error:e.message})}
 });
-// ===== GEMINI: asistente de voz de la tienda =====
+app.post('/api/gemini/foto-producto',async(req,res)=>{
+try{
+if(!process.env.GEMINI_API_KEY) return res.status(500).json({error:'Falta GEMINI_API_KEY'});
+const {imagen,mime}=req.body;
+if(!imagen) return res.status(400).json({error:'Falta la foto'});
+const prompt='Mira la foto de este producto de una tienda de la selva peruana. Responde SOLO un JSON valido, sin markdown, con estas claves: {"nombre":"nombre corto del producto con marca y presentacion si se ve","descripcion":"explicacion atractiva para un cliente, que es, calidad o grado si aplica, para que sirve y cuando usarlo, maximo 4 lineas, sin precio ni stock","marca":"marca si se ve, si no vacio","categoria":"categoria general del producto, una o dos palabras"}. Si no estas seguro de un dato, no lo inventes.';
+let ultimoError='';
+for(const modelo of ['gemini-flash-lite-latest','gemini-flash-latest']){
+try{
+const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+modelo+':generateContent?key='+process.env.GEMINI_API_KEY,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:prompt},{inline_data:{mime_type:mime||'image/jpeg',data:imagen}}]}]})});
+const d=await r.json();
+if(!r.ok) throw new Error((d.error&&d.error.message)||'Error Gemini');
+let texto=d.candidates[0].content.parts.map(p=>p.text||'').join('').replace(/```json|```/g,'').trim();
+return res.json(JSON.parse(texto));
+}catch(e){ultimoError=e.message}
+}
+res.status(500).json({error:ultimoError});
+}catch(e){res.status(500).json({error:e.message})}
+});// ===== GEMINI: asistente de voz de la tienda =====
 app.post('/api/gemini/preguntar',async(req,res)=>{
  try{
   if(!process.env.GEMINI_API_KEY) return res.status(500).json({error:'Falta GEMINI_API_KEY en el servidor'});

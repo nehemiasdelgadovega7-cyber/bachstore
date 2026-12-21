@@ -738,4 +738,24 @@ function datosVenta3(){
 }
 datosVenta3();setInterval(datosVenta3,800);
 async function generarDescGemini(){const n=document.getElementById('nombre').value.trim();if(!n){alert('Primero escribe el nombre del producto');return}const t=document.getElementById('descripcionGemini');t.value='✨ Gemini está escribiendo...';try{const r=await fetch('/api/gemini/preguntar',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pregunta:'Explica este producto para un cliente de la selva peruana basándote en datos reales del fabricante: qué es, su calidad o grado si aplica, para qué sirve, cuándo o cómo usarlo y qué ventaja tiene, con un tono atractivo que invite a comprarlo. Si es para motores o vehículos, di para cuáles es bueno y su ventaja en clima cálido y húmedo. Máximo 4 líneas. Si no estás seguro de un dato, no lo inventes. No menciones precio, stock ni ofertas. Producto: '+n,negocio_id:(typeof negocio!=='undefined'&&negocio)?negocio.id:null})});const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');t.value=d.respuesta}catch(e){t.value='';alert('Error: '+e.message)}}
-setInterval(()=>{const n=document.getElementById('nombre');if(n&&!document.getElementById('descripcionGemini')){n.insertAdjacentHTML('afterend','<div style="grid-column:1/-1"><textarea id="descripcionGemini" placeholder="Descripción del producto" rows="2" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px"></textarea><button type="button" onclick="generarDescGemini()" style="margin-top:6px;background:#7c3aed;color:#fff;border:0;padding:9px 14px;border-radius:8px;cursor:pointer">✨ Generar descripción con Gemini</button></div>')}},800);</script></body></html>
+setInterval(()=>{const n=document.getElementById('nombre');if(n&&!document.getElementById('descripcionGemini')){n.insertAdjacentHTML('afterend','<div style="grid-column:1/-1"><textarea id="descripcionGemini" placeholder="Descripción del producto" rows="2" style="width:100%;padding:10px;border:1px solid #ddd;border-radius:8px"></textarea><button type="button" onclick="generarDescGemini()" style="margin-top:6px;background:#7c3aed;color:#fff;border:0;padding:9px 14px;border-radius:8px;cursor:pointer">✨ Generar descripción con Gemini</button></div>')}},800);</script><script>
+async function fotoProductoGemini(inp){
+const f=inp.files[0];if(!f)return;
+const t=document.getElementById('descripcionGemini');
+if(t)t.value='📸 Gemini está mirando la foto...';
+try{
+const img=new Image();img.src=URL.createObjectURL(f);await img.decode();
+const c=document.createElement('canvas');const esc=Math.min(1,900/Math.max(img.width,img.height));
+c.width=img.width*esc;c.height=img.height*esc;c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+const base64=c.toDataURL('image/jpeg',0.85).split(',')[1];
+const r=await fetch('/api/gemini/foto-producto',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({imagen:base64,mime:'image/jpeg'})});
+const d=await r.json();if(!r.ok)throw new Error(d.error||'Error');
+if(d.nombre)document.getElementById('nombre').value=d.nombre;
+if(t)t.value=d.descripcion||'';
+document.querySelectorAll('select').forEach(s=>{for(const o of s.options){const txt=o.text.toLowerCase();if((d.categoria&&txt.includes(d.categoria.toLowerCase()))||(d.marca&&txt.includes(d.marca.toLowerCase()))){s.value=o.value;break}}});
+alert('✅ Listo. Revisa nombre y descripción.\nMarca: '+(d.marca||'no se vio')+'\nCategoría: '+(d.categoria||''));
+}catch(e){if(t)t.value='';alert('Error: '+e.message)}
+inp.value='';
+}
+setInterval(()=>{const n=document.getElementById('nombre');if(n&&!document.getElementById('btnFotoGemini')){n.insertAdjacentHTML('beforebegin','<div id="btnFotoGemini" style="grid-column:1/-1"><label style="display:block;text-align:center;background:#059669;color:#fff;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold">📸 Llenar con foto (Gemini)<input type="file" accept="image/*" capture="environment" onchange="fotoProductoGemini(this)" style="display:none"></label></div>')}},800);
+</script></body></html>
