@@ -597,6 +597,7 @@ body{margin-left:252px!important}
 @media(max-width:800px){body{margin-left:0!important}#menuBach{position:static;width:auto}}
 </style>
 <script>
+    document.addEventListener('click',function(e){if(!e.target.closest('#menuBach button'))return;document.querySelectorAll('.modal').forEach(function(m){m.style.display='none'});var p=document.getElementById('panelGemini');if(p)p.style.display='none';},true);
 // Menú izquierdo: agrupa los botones que ya existían
 (function(){
  let grupos={
