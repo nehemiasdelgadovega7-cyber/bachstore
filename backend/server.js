@@ -519,4 +519,5 @@ app.get('/api/doc/:numero', async (req, res) => {
   } catch (e) { res.json({}); }
 });
 const PORT=process.env.PORT||3001;
+app.get('/imgly/*',async(req,res)=>{try{const r=await fetch('https://staticimgly.com/@imgly/background-removal-data/1.7.0/dist/'+req.params[0]);res.status(r.status);res.set('Content-Type',r.headers.get('content-type')||'application/octet-stream');res.send(Buffer.from(await r.arrayBuffer()))}catch(e){res.status(502).send(e.message)}});
 app.listen(PORT,()=>console.log(`✅ BachStore API en http://localhost:${PORT}`));
