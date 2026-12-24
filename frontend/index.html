@@ -1,4 +1,7 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BachStore</title><meta name="theme-color" content="#4C1D95"><script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script>let deferredPrompt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e})</script><style>
+<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BachStore</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#4C1D95"><script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script><script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script><script>let deferredPrompt=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e})</script><style>
 *{margin:0;padding:0;box-sizing:border-box;font-family:Arial}body{background:#F4F3FB;padding:16px;padding-bottom:100px}body.cajero .admin{display:none!important}
 .header{background:linear-gradient(135deg,#7C3AED,#4C1D95);padding:18px;border-radius:22px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px;color:#fff;box-shadow:0 12px 30px rgba(76,29,149,.35)}
 .logo{width:50px;height:50px;background:linear-gradient(135deg,#FFD700,#FF9F00);border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:900;color:#2E1065}
@@ -760,4 +763,9 @@ alert('✅ Listo. Revisa nombre y descripción.\nMarca: '+(d.marca||'no se vio')
 inp.value='';
 }
 setInterval(()=>{const n=document.getElementById('nombre');if(n&&!document.getElementById('btnFotoGemini')){n.insertAdjacentHTML('beforebegin','<div id="btnFotoGemini" style="grid-column:1/-1;display:flex;gap:8px"><label style="flex:1;text-align:center;background:#059669;color:#fff;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold">📸 Cámara<input type="file" accept="image/*" capture="environment" onchange="fotoProductoGemini(this)" style="display:none"></label><label style="flex:1;text-align:center;background:#2563eb;color:#fff;padding:11px;border-radius:8px;cursor:pointer;font-weight:bold">🖼️ Galería<input type="file" accept="image/*" onchange="fotoProductoGemini(this)" style="display:none"></label></div>')}},800);
-</script></body></html>
+</script><script>
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("sw.js");
+  }
+</script>
+</body></html>
